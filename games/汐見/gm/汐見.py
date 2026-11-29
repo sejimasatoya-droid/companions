@@ -743,7 +743,7 @@ def week(st, rng, log, sim=False):
         if n in NPCS and age < NPCS[n]["min"]:
             continue
         f = st["縁"][n]
-        st["縁"][n] = r2(clip(f + .02 * x * (1 - f) - .004))
+        st["縁"][n] = r2(clip(f + .02 * x * (1 - f) * bond_mult(st) - .004))
     st["縁"]["瀬島"] = r2(clip(.5 * H["安心"] + .5 * H["信用"]))
     for n, x in ex.items():
         if n not in NPCS or age < NPCS[n]["min"] or x <= 0 or n in st.get("亡くなった", []):
@@ -764,8 +764,11 @@ def week(st, rng, log, sim=False):
             tal = TALENT[k]
             tv = (1 - T["敏感"]) if tal.startswith("-") else T[tal]
             st["能力"][k] = r2(min(100, st["能力"][k] + .15 * g * wt * (.7 + .6 * tv) * (1 - st["能力"][k] / 115) * (1 - .4 * st["疲れ"])))
-        st["疲れ"] = clip(st["疲れ"] + SLOTS[s]["疲れ"] * wt)
-        st["家計"] = r2(st["家計"] - SLOTS[s]["費"] * wt)
+        st["疲れ"] = clip(st["疲れ"] + SLOTS[s]["疲れ"] * wt * stamina_mult(st))
+        fee = SLOTS[s]["費"]
+        if fee < 0:   # 稼ぎのある行き先：手わざと話術で、駄賃が増える
+            fee *= clip(.6 + (st["能力"]["手わざ"] + st["能力"]["話術"]) / 150, .6, 1.6)
+        st["家計"] = r2(st["家計"] - fee * wt)
     st["疲れ"] = r2(clip(st["疲れ"] - .03))
     st["家計"] = r2(st["家計"] + .9)   # 衛兵の給金から暮らしを引いた残り
     # 土台は、扱われ方の積み重ね（応え・一貫）が決める「落ち着きどころ」へ少しずつ寄る
@@ -850,6 +853,7 @@ def week(st, rng, log, sim=False):
         risk += .01 * (1 - st["自制力"]) * (1 - S.get("制御", 0))   # 力の扱いを覚えるほど、漏れにくい
         if "灯台" in st["予定"] or "葛葉堂" in st["予定"]:
             S["制御"] = r2(clip(S.get("制御", 0) + .01 * (1.5 if "葛葉堂" in st["予定"] else 1)))
+    risk *= clip(1.15 - st["能力"]["度胸"] / 150, .6, 1.15)   # 度胸があるほど、とっさに顔に出ない
     u = rng.random()
     S["疑い"] = r2(clip(S["疑い"] * .995))
     if u < risk:
@@ -910,6 +914,31 @@ def roll_home(st, rng):
     return None
 
 
+def bond_mult(st):
+    """品格と話術があるほど、人に好かれ、縁が深まりやすい（.7〜1.4）"""
+    A = st["能力"]
+    return clip(1 + (A["品格"] + A["話術"] - 40) / 150, .7, 1.4)
+
+
+def stamina_mult(st):
+    """体力があるほど、同じ予定でも疲れにくい（.6〜1.25）"""
+    return clip(1.25 - st["能力"]["体力"] / 80, .6, 1.25)
+
+
+def invite_fit(st, slots):
+    """誘いの行き先が、すずの得意に合うほど来やすい（大人は、できそうな子に声をかける）"""
+    A = st["能力"]
+    mean = sum(A.values()) / len(A)
+    ab = {}
+    for sl in slots:
+        for k, g in SLOTS.get(sl, {}).get("ab", {}).items():
+            ab[k] = ab.get(k, 0) + g
+    if not ab:
+        return 1.0
+    fit = sum(g * A[k] for k, g in ab.items()) / sum(ab.values()) - mean
+    return math.exp(clip(fit / 12, -1.5, 1.5)) * (1 + .3 * (A["品格"] - 25) / 25)
+
+
 def roll_invite(st, rng):
     """季の第3週に、すずの知らない場所や人からの誘いが一つ来る（見直しのあと）"""
     if st.get("見直し", 0) < 1 or st["w"] % 13 != 2:
@@ -922,7 +951,11 @@ def roll_invite(st, rng):
         pool = young   # 十三からは、町の外から来た人の誘いが先に来やすい
     if not pool:
         return None
-    k = rng.randrange(len(pool))
+    ws = [invite_fit(st, i[2]) for i in pool]
+    u, k = rng.random() * sum(ws), 0
+    while u > ws[k]:
+        u -= ws[k]
+        k += 1
     iid, text, slots, futs = pool[k][:4]
     done.append(iid)
     plant(st, futs, .08)
@@ -1065,7 +1098,7 @@ def roll_event(st, rng):
     season = SEASON_OF(w)
     allev = [e + ("*", "") for e in EVENTS] + EVENTS2
     if st.get("見直し", 0) >= 1:   # 一年目の見直しのあと：風邪・夢・雨・夜勤・料理の重みを下げる
-        tired = {"風邪": .4 * (4 if st["疲れ"] > .6 else 1), "夢": .5, "雨": .5, "瀬島の夜勤": .6, "料理": .4, "祭り": .5}   # 疲れていると寝こみやすい
+        tired = {"風邪": .4 * (4 if st["疲れ"] > .6 else 1) * clip(1.3 - st["能力"]["体力"] / 100, .6, 1.3), "夢": .5, "雨": .5, "瀬島の夜勤": .6, "料理": .4, "祭り": .5}   # 疲れていると寝こみやすい
         allev = [e[:6] + (e[6] * tired.get(e[0], 1),) + e[7:] for e in allev]
     for (eid, nm, heavy, amin, amax, where, wt, think, ss, en) in allev:
         if not (amin <= age < amax + 1):
@@ -1614,6 +1647,32 @@ def main():
         H["有能"] = clip(H["有能"] + (.03 if ok else -.02) * (.5 + fit))
         st["気分"]["喜び" if ok else "不安"] += .2
         log(f"判定 {k}{int(st['能力'][k])} 対 {diff}：{r2(p)} 出目 {r2(u)} → {'成功' if ok else '失敗'}　有能 {r2(H['有能'])}")
+    elif cmd == "すず説く":
+        # すずが、だれかを説く・頼む・言い返す。話術と、相手との縁と、言い返していいと思えているかで決まる
+        who, diff = a.args[0], float(a.args[1])
+        A = st["能力"]
+        f = st["縁"].get(who, .2)
+        bk = st["信念"].get("言い返す", {"s": 0})["s"]
+        x = A["話術"] + .3 * A["品格"] - diff
+        p = clip(sig(x / 12 + 2 * (f - .35) + .6 * bk + .8 * (st["自制力"] - .4) - .8 * st["気分"]["不安"]), .05, .95)
+        u = rng.random()
+        ok = u < p
+        H["有能"] = clip(H["有能"] + (.03 if ok else -.02))
+        if who in st["縁"]:
+            st["縁"][who] = r2(clip(f + (.03 if ok else -.01)))
+        log(f"すず説く {who}（話術{int(A['話術'])}・品格{int(A['品格'])}・縁{r2(f)}）対 {diff}：{r2(p)} 出目 {r2(u)} → {'通った' if ok else '通らない'}　有能 {r2(H['有能'])}")
+    elif cmd == "顔色":
+        # 改め方・犬・疑う大人の前で、顔に出さずにいられるか。度胸と自制力と制御。外れると疑いが上がる
+        diff, dq = float(a.args[0]), float(a.args[1])
+        A, S = st["能力"], st["秘密"]
+        x = A["度胸"] + .3 * A["品格"] - diff
+        p = clip(sig(x / 10 + 2 * (st["自制力"] - .4) + 1.0 * S.get("制御", 0) - 1.0 * st["気分"]["不安"]), .05, .95)
+        u = rng.random()
+        ok = u < p
+        d = dq * (.25 if ok else 1)
+        S["疑い"] = r2(clip(S["疑い"] + d))
+        st["気分"]["不安"] = clip(st["気分"]["不安"] + (.05 if ok else .25))
+        log(f"顔色 度胸{int(A['度胸'])} 対 {diff}：{r2(p)} 出目 {r2(u)} → {'顔に出さなかった' if ok else '顔に出た'}　疑い +{r2(d)} → {S['疑い']}")
     elif cmd == "芽":
         st["芽"][a.args[0]] = r2(clip(st["芽"].get(a.args[0], 0) + float(a.args[1])))
         log(f"芽：{a.args[0]} {st['芽'][a.args[0]]}")

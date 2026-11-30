@@ -97,7 +97,7 @@ SELF_NEG = {"化け物": .25, "役に立つ": .12, "島の子": .08}   # 自己�
 
 # 予定の行き先：伸びる能力、会う人、疲れ、費用（円/週）、すずの好み（価値）
 SLOTS = {
-    "学舎": dict(ab={"学力": 2, "話術": .5, "品格": .3}, npc={"柏木": 1, "ちよ": .7, "綾": .5}, 疲れ=.03, 費=.25, 好={"成功": .4, "自由": .2}),
+    "学舎": dict(ab={"学力": 2, "話術": .8, "品格": .3, "度胸": .3}, npc={"柏木": 1, "ちよ": .7, "綾": .5}, 疲れ=.03, 費=.25, 好={"成功": .4, "自由": .2}),
     "奉公": dict(ab={"手わざ": 1, "話術": 1.2, "学力": .3}, npc={"お勝": 1}, 疲れ=.05, 費=-.5, 好={"成功": 1, "力": .3}),
     "寺": dict(ab={"手わざ": .6, "品格": .8, "学力": .8}, npc={"慈恵": 1}, 疲れ=.02, 費=0, 好={"思いやり": .8, "しきたり": .8}),
     "三味線": dict(ab={"芸事": 2, "品格": .5}, npc={"杵屋": 1}, 疲れ=.03, 費=.3, 好={"成功": .3, "しきたり": .3}),
@@ -447,12 +447,21 @@ def clip(x, lo=0.0, hi=1.0):
     return max(lo, min(hi, x))
 
 
+def bump(x, d):
+    """三年目の見直し：有能・自律は、天井に近いほど伸びにくく、高いところからは落ちやすい"""
+    if d > 0:
+        return clip(x + d * min(1, 1.15 - x) * (1.5 if x < .5 else 1))
+    return clip(x + d * (1 + .8 * max(0, x - .6)))
+
+
 def agef(w):
     return 10 + (w + 35) / 52
 
 
 def moral_cap(st):
-    return 1.6 + (agef(st["w"]) - 10) * .36
+    # 三年目の見直し：自分の段階より上の理屈を三つ以上、納得して受け入れたら、上限が少しずつ上がる
+    hi = st.get("上の理屈", 0)
+    return 1.6 + (agef(st["w"]) - 10) * .36 + min(.6, .15 * max(0, hi - 2))
 
 
 def adol(st):
@@ -661,6 +670,8 @@ def persuade(st, bid, t, g, r, v, q, p, who, rng, h=0, text=None, vals=None, mag
             b["根"] = root
             b["元"] = who
         b["口"] = b["s"]
+        if 0 < diff <= 1.5 and (r >= 1 or q) and who == "瀬島" and st.get("見直し", 0) >= 4:
+            st["上の理屈"] = st.get("上の理屈", 0) + 1
         if .3 < diff <= 1.5 and (r >= 1 or q) and st["道徳"] < moral_cap(st):
             st["道徳"] = r2(min(6, st["道徳"] + .03))
     elif u2 < pc:
@@ -690,7 +701,7 @@ def persuade(st, bid, t, g, r, v, q, p, who, rng, h=0, text=None, vals=None, mag
             out = "聞き流した"
     if who == "瀬島":
         H["安心"] = clip(H["安心"] + .01 * v - .02 * (p >= 2))
-        H["自律"] = clip(H["自律"] + .01 * q - .012 * p)
+        H["自律"] = bump(H["自律"], .01 * q - .012 * p)
         if q:
             st["自己"]["探る"] = clip(st["自己"]["探る"] + .005)
     res = dict(信念=bid, 文=b["文"], 向き=t, 相手=who, 段階差=r2(diff), 内訳={k: r2(x) for k, x in parts.items()},
@@ -777,7 +788,9 @@ def week(st, rng, log, sim=False):
     home = .15 + .7 * (.55 * A["応え"] + .45 * A["一貫"]) - .3 * (T["敏感"] - .5) - .1 * (.4 - H["世界"]) + .01 * wsl.get("家", 0)
     H["安心"] = clip(H["安心"] + .04 * (home - H["安心"]))
     H["信用"] = clip(H["信用"] + .01 * (.25 + .6 * A["一貫"] - H["信用"]))
-    H["自律"] = clip(H["自律"] + .01 * (.45 - H["自律"]))
+    H["自律"] = bump(H["自律"], .01 * (.45 - H["自律"]))
+    if st.get("見直し", 0) >= 4:   # 三年目の見直し：有能は、うまくいかない日もある。.8 を越えた分は少しずつ戻る
+        H["有能"] = clip(H["有能"] - .03 * max(0, H["有能"] - .8))
     if st["疲れ"] > .6:
         M["不安"] += .08
         M["怒り"] += .06
@@ -824,7 +837,8 @@ def week(st, rng, log, sim=False):
     # 7 芽の育ち
     for s, wt in wsl.items():
         for f in SLOT_FUTURE.get(s, []):
-            st["芽"][f] = r2(clip(st["芽"].get(f, 0) + .002 * wt * max(0, .2 - st["芽"].get(f, 0)) / .2))   # 通うだけで育つのは .2 まで。それより上は出来事で
+            top, rate = (.45, .005) if st.get("見直し", 0) >= 4 else (.2, .002)   # 三年目の見直し：通っている場所の芽は .45 まで、少し速く
+            st["芽"][f] = r2(clip(st["芽"].get(f, 0) + rate * wt * max(0, top - st["芽"].get(f, 0)) / top))
     for f in list(st["芽"]):
         st["芽"][f] = r2(max(0, st["芽"][f] - (.002 if st.get("見直し", 0) >= 3 else .001)))
     # 7.5 対話しきれない出来事（目覚めのきっかけになるので、先に振る）
@@ -1249,6 +1263,7 @@ TARGET_V = {"思いやり": .8, "公正": .7, "自由": .55, "しきたり": .5,
 def sim_one(style, seed):
     rng = random.Random(seed)
     st = initial(rng.randrange(10 ** 9))
+    st["見直し"] = 4   # 三年目の見直し：釣り合いも、いまのエンジン（見直しをすべて入れたもの）で回す
     S = STYLES[style]
     st["きまり"] = S["rule"]
     nolog = lambda *_: None
@@ -1269,9 +1284,9 @@ def sim_one(style, seed):
         plan = [p if p != "銭湯" else "休み" for p in plan]
         st["予定"] = plan
         if agef(w) >= 12.5 and S["plan"] in ("親",):
-            st["心"]["自律"] = clip(st["心"]["自律"] - .002)
+            st["心"]["自律"] = bump(st["心"]["自律"], -.002)
         if S["plan"] in ("子", "半々"):
-            st["心"]["自律"] = clip(st["心"]["自律"] + .0015)
+            st["心"]["自律"] = bump(st["心"]["自律"], .0015)
         ev = week(st, rng, nolog, sim=True)
         H = st["心"]
         # 出来事への反応と、瀬島の応え
@@ -1282,17 +1297,17 @@ def sim_one(style, seed):
             i, _, _ = softmax_pick(sc, rng)
             risky = rng.random() < .35
             if risky and rng.random() < S["forbid"]:
-                H["自律"] = clip(H["自律"] - (.01 if S["r"] >= 1 else .02))
+                H["自律"] = bump(H["自律"], -(.01 if S["r"] >= 1 else .02))
                 forb_season += 1
                 sneak = sig(-2.5 + 1.5 * adol(st) + 1.2 * (st["価値"]["自由"] - .4) - 1.5 * (st["自制力"] - .4) + 1.0 * st["気分"]["怒り"] - 1.0 * (H["安心"] - .5))
                 if rng.random() < sneak:
                     H["信用"] = clip(H["信用"] - .01)
             else:
-                H["自律"] = clip(H["自律"] + .01)
+                H["自律"] = bump(H["自律"], .01)
                 for k, c in opts[i].items():
                     shift_value(st, k, .01 * c)
                 ok = rng.random() < (.3 + .5 * sum(st["能力"].values()) / 700 + .2 * (st["自制力"] - .4))
-                H["有能"] = clip(H["有能"] + (.02 if ok else -.015))
+                H["有能"] = bump(H["有能"], (.02 if ok else -.015))
                 st["気分"]["喜び" if ok else "不安"] += .2
         if rng.random() < .15:   # すずが瀬島を必要とする
             good = rng.random() < S["resp"] and rng.random() > .2   # 衛兵の夜勤で、そもそも家にいないことがある
@@ -1590,12 +1605,12 @@ def main():
     elif cmd in ("禁じる", "許す"):
         want = a.望み
         if cmd == "許す":
-            H["自律"] = clip(H["自律"] + .015 * (.5 + want))
+            H["自律"] = bump(H["自律"], .015 * (.5 + want))
             st["自己"]["探る"] = r2(clip(st["自己"]["探る"] + .008))
             log(f"許す：自律 {r2(H['自律'])}")
         else:
             reason = a.args and a.args[0] == "理由あり"
-            H["自律"] = clip(H["自律"] - (.01 if reason else .02) * (.5 + want) * (.5 + adol(st)))
+            H["自律"] = bump(H["自律"], -(.01 if reason else .02) * (.5 + want) * (.5 + adol(st)))
             st["禁じた季"] = st.get("禁じた季", 0) + 1
             ps = sig(-2.5 + 2 * (want - .5) + 1.5 * adol(st) + 1.2 * (st["価値"]["自由"] - .4) - 1.5 * (st["自制力"] - .4)
                      + st["気分"]["怒り"] - (H["安心"] - .5) - (.5 if reason else 0))
@@ -1645,7 +1660,7 @@ def main():
         u = rng.random()
         ok = u < p
         fit = 1 - min(1, abs(x) / 30)   # ちょうどいい難しさほど、有能感に効く
-        H["有能"] = clip(H["有能"] + (.03 if ok else -.02) * (.5 + fit))
+        H["有能"] = bump(H["有能"], (.03 if ok else -.02) * (.5 + fit))
         st["気分"]["喜び" if ok else "不安"] += .2
         log(f"判定 {k}{int(st['能力'][k])} 対 {diff}：{r2(p)} 出目 {r2(u)} → {'成功' if ok else '失敗'}　有能 {r2(H['有能'])}")
     elif cmd == "すず説く":
@@ -1658,9 +1673,10 @@ def main():
         p = clip(sig(x / 12 + 2 * (f - .35) + .6 * bk + .8 * (st["自制力"] - .4) - .8 * st["気分"]["不安"]), .05, .95)
         u = rng.random()
         ok = u < p
-        H["有能"] = clip(H["有能"] + (.03 if ok else -.02))
+        H["有能"] = bump(H["有能"], (.03 if ok else -.02))
         if who in st["縁"]:
             st["縁"][who] = r2(clip(f + (.03 if ok else -.01)))
+        A["話術"] = r2(min(100, A["話術"] + (.5 if ok else .3) * (1 - A["話術"] / 115)))   # 三年目の見直し：口にするたびに、少しずつ
         log(f"すず説く {who}（話術{int(A['話術'])}・品格{int(A['品格'])}・縁{r2(f)}）対 {diff}：{r2(p)} 出目 {r2(u)} → {'通った' if ok else '通らない'}　有能 {r2(H['有能'])}")
     elif cmd == "顔色":
         # 改め方・犬・疑う大人の前で、顔に出さずにいられるか。度胸と自制力と制御。外れると疑いが上がる
@@ -1672,8 +1688,21 @@ def main():
         ok = u < p
         d = dq * (.25 if ok else 1)
         S["疑い"] = r2(clip(S["疑い"] + d))
+        A["度胸"] = r2(min(100, A["度胸"] + (.5 if ok else .3) * (1 - A["度胸"] / 115)))   # 三年目の見直し：踏みとどまるたびに
         st["気分"]["不安"] = clip(st["気分"]["不安"] + (.05 if ok else .25))
         log(f"顔色 度胸{int(A['度胸'])} 対 {diff}：{r2(p)} 出目 {r2(u)} → {'顔に出さなかった' if ok else '顔に出た'}　疑い +{r2(d)} → {S['疑い']}")
+    elif cmd == "力":
+        # 三年目の見直し：力と制御を、状態ファイルを手で書かずに動かす。 力 力の増分 制御の増分
+        S = st["秘密"]
+        dp, dc = float(a.args[0]), float(a.args[1])
+        S["力"] = r2(clip(S["力"] + dp))
+        S["制御"] = r2(clip(S.get("制御", 0) + dc))
+        log(f"力：力 {S['力']}（{dp:+}）　制御 {S['制御']}（{dc:+}）")
+    elif cmd == "知る者":
+        S = st["秘密"]
+        if a.args[0] not in S["知る者"]:
+            S["知る者"].append(a.args[0])
+        log(f"知る者：{S['知る者']}")
     elif cmd == "芽":
         st["芽"][a.args[0]] = r2(clip(st["芽"].get(a.args[0], 0) + float(a.args[1])))
         log(f"芽：{a.args[0]} {st['芽'][a.args[0]]}")
@@ -1702,7 +1731,7 @@ def main():
             D["隠し場所"] = True
             H["安心"] = clip(H["安心"] - .15)
             H["信用"] = clip(H["信用"] - .1)
-            H["自律"] = clip(H["自律"] - .05)
+            H["自律"] = bump(H["自律"], -.05)
             st["信念"]["大人"]["s"] = clip(st["信念"]["大人"]["s"] + .2, -1, 1)
             u2 = rng.random()
             if u2 < (.6 if H["安心"] < .4 else .25):

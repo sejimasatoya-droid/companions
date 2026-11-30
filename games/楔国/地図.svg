@@ -5,7 +5,7 @@
   <!-- 海（北西） -->
   <path d="M0 0 H330 C300 60 250 90 190 110 C120 135 60 170 0 190 Z" fill="#c9dbe6"/>
   <text x="40" y="60" font-size="18" fill="#4a6b80">北の海</text>
-  <text x="40" y="150" font-size="14" fill="#4a6b80">→ 海の向こう　セレス連合王国</text>
+  <text x="20" y="90" font-size="13" fill="#4a6b80">← 海の向こう</text><text x="20" y="108" font-size="13" fill="#4a6b80">セレス連合王国</text>
 
   <!-- グラウ帝国（北） -->
   <path d="M330 0 H960 V170 C860 190 780 200 700 215 C620 228 560 230 500 222 C430 212 380 200 330 190 C290 180 240 160 190 110 C250 90 300 60 330 0 Z" fill="#d9d2c2"/>
@@ -15,7 +15,7 @@
 
   <!-- ラドミール帝国（東） -->
   <path d="M960 170 V760 H780 C790 680 800 600 790 520 C780 440 770 360 760 290 C750 250 730 225 700 215 C780 200 860 190 960 170 Z" fill="#d6cfc8"/>
-  <text x="820" y="380" font-size="28" fill="#5c4a46" writing-mode="tb">ラドミール帝国</text>
+  <text x="880" y="300" font-size="28" fill="#5c4a46" writing-mode="tb">ラドミール帝国</text>
   <text x="845" y="600" font-size="13" fill="#5c4a46">国境の町ベルゾ</text>
   <circle cx="835" cy="590" r="4" fill="#5c4a46"/>
 

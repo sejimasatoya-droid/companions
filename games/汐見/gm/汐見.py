@@ -829,9 +829,15 @@ def week(st, rng, log, sim=False):
         fee = SLOTS[s]["費"]
         if fee < 0:   # 稼ぎのある行き先：手わざと話術で、駄賃が増える
             fee *= clip(.6 + (st["能力"]["手わざ"] + st["能力"]["話術"]) / 150, .6, 1.6)
+            if "すずの銭" in st:   # 四年目から：すずの駄賃は、すずの銭に入る（子どもの半日働きなので半分）
+                st["すずの銭"] = round(st["すずの銭"] - .5 * fee * wt, 3)
+                continue
         st["家計"] = r2(st["家計"] - fee * wt)
     st["疲れ"] = r2(clip(st["疲れ"] - (.02 + .15 * st["疲れ"])))   # 疲れているほど、よく眠って抜ける（溜まりっぱなしにならない）
     st["家計"] = r2(st["家計"] + .9)   # 衛兵の給金から暮らしを引いた残り
+    if "すずの銭" in st and st.get("小遣い", 0):   # 週の小遣い：家計から、すずの銭へ
+        st["家計"] = r2(st["家計"] - st["小遣い"])
+        st["すずの銭"] = round(st["すずの銭"] + st["小遣い"], 3)
     if st.get("見直し", 0) >= 5:   # 三年目の見直し（追加）：ふだんの暮らしでも、少しずつ。坂の町を歩き、字を読み、人と話す
         A = st["能力"]
         grow_ab(st, {"体力": .12, "学力": .1 * (T["好奇"] + .3) * (A["学力"] > 20), "話術": .08 * (.5 + max(st["縁"].get("ちよ", 0), st["縁"].get("瀬島", 0)))})
@@ -1530,7 +1536,7 @@ def show(st):
     print("価値　" + "　".join(f"{k}{r2(v)}" for k, v in sorted(st["価値"].items(), key=lambda x: -x[1])))
     print(f"道徳　{st['道徳']}（{STAGES[int(st['道徳'])]}）　自制力 {st['自制力']}　自己 {st['自己']}（{identity(st)}）")
     print("気分　" + "　".join(f"{k}{r2(v)}" for k, v in st["気分"].items()) + f"　疲れ {st['疲れ']}")
-    print("能力　" + "　".join(f"{k}{int(v)}" for k, v in st["能力"].items()) + f"　家計 {st['家計']}円")
+    print("能力　" + "　".join(f"{k}{int(v)}" for k, v in st["能力"].items()) + f"　家計 {st['家計']}円" + (f"　すずの銭 {st['すずの銭']}円" if "すずの銭" in st else ""))
     print("縁　　" + "　".join(f"{k}{v}" for k, v in st["縁"].items() if v > 0))
     print("信念")
     for bid, b in sorted(st["信念"].items(), key=lambda x: -abs(x[1]["s"])):
@@ -1746,6 +1752,14 @@ def main():
         A["度胸"] = r2(min(100, A["度胸"] + (.5 if ok else .3) * (1 - A["度胸"] / 115)))   # 三年目の見直し：踏みとどまるたびに
         st["気分"]["不安"] = clip(st["気分"]["不安"] + (.05 if ok else .25))
         log(f"顔色 度胸{int(A['度胸'])} 対 {diff}：{r2(p)} 出目 {r2(u)} → {'顔に出さなかった' if ok else '顔に出た'}　疑い +{r2(d)} → {S['疑い']}")
+    elif cmd == "銭":
+        # すずの銭を動かす。 銭 増分(円) 理由   例：銭 -0.06 矢絣の残り
+        st.setdefault("すずの銭", 0)
+        st["すずの銭"] = round(st["すずの銭"] + float(a.args[0]), 3)
+        log(f"すずの銭：{a.args[0]:>6}円（{' '.join(a.args[1:])}）→ {st['すずの銭']}円")
+    elif cmd == "家計":
+        st["家計"] = r2(st["家計"] + float(a.args[0]))
+        log(f"家計：{a.args[0]}円（{' '.join(a.args[1:])}）→ {st['家計']}円")
     elif cmd == "力":
         # 三年目の見直し：力と制御を、状態ファイルを手で書かずに動かす。 力 力の増分 制御の増分
         S = st["秘密"]

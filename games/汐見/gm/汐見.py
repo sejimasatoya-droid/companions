@@ -775,7 +775,7 @@ def week(st, rng, log, sim=False):
         for k, g in SLOTS[s]["ab"].items():
             tal = TALENT[k]
             tv = (1 - T["敏感"]) if tal.startswith("-") else T[tal]
-            st["能力"][k] = r2(min(100, st["能力"][k] + .15 * g * wt * (.7 + .6 * tv) * (1 - st["能力"][k] / 115) * (1 - .4 * st["疲れ"])))
+            st["能力"][k] = r2(min(100, st["能力"][k] + (.2 if st.get("見直し", 0) >= 4 else .15) * g * wt * (.7 + .6 * tv) * (1 - st["能力"][k] / 115) * (1 - .4 * st["疲れ"])))
         st["疲れ"] = clip(st["疲れ"] + SLOTS[s]["疲れ"] * wt * stamina_mult(st))
         fee = SLOTS[s]["費"]
         if fee < 0:   # 稼ぎのある行き先：手わざと話術で、駄賃が増える

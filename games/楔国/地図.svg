@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 760" font-family="'Hiragino Mincho ProN','Yu Mincho','Noto Serif JP',serif">
+  <title>楔国 ノルヴァ王国とまわりの国々（813年秋）</title>
+  <rect width="960" height="760" fill="#f4efe2"/>
+
+  <!-- 海（北西） -->
+  <path d="M0 0 H330 C300 60 250 90 190 110 C120 135 60 170 0 190 Z" fill="#c9dbe6"/>
+  <text x="40" y="60" font-size="18" fill="#4a6b80">北の海</text>
+  <text x="20" y="90" font-size="13" fill="#4a6b80">← 海の向こう</text><text x="20" y="108" font-size="13" fill="#4a6b80">セレス連合王国</text>
+
+  <!-- グラウ帝国（北） -->
+  <path d="M330 0 H960 V170 C860 190 780 200 700 215 C620 228 560 230 500 222 C430 212 380 200 330 190 C290 180 240 160 190 110 C250 90 300 60 330 0 Z" fill="#d9d2c2"/>
+  <text x="560" y="70" font-size="30" fill="#5a4e3a">グラウ帝国</text>
+  <text x="560" y="98" font-size="14" fill="#5a4e3a">帝都ヴァルハイム（北）／大陸最強の陸軍</text>
+  <text x="430" y="170" font-size="13" fill="#5a4e3a">グラウ平原（813夏、二個師団の大演習）</text>
+
+  <!-- ラドミール帝国（東） -->
+  <path d="M960 170 V760 H780 C790 680 800 600 790 520 C780 440 770 360 760 290 C750 250 730 225 700 215 C780 200 860 190 960 170 Z" fill="#d6cfc8"/>
+  <text x="880" y="300" font-size="28" fill="#5c4a46" writing-mode="tb">ラドミール帝国</text>
+  <text x="845" y="600" font-size="13" fill="#5c4a46">国境の町ベルゾ</text>
+  <circle cx="835" cy="590" r="4" fill="#5c4a46"/>
+
+  <!-- オルネア共和国（南西） -->
+  <path d="M0 190 C60 170 120 135 190 110 C200 200 210 300 230 380 C250 470 300 560 360 640 C420 700 480 740 520 760 H0 Z" fill="#cfd5c4"/>
+  <text x="40" y="470" font-size="28" fill="#4c5a40">オルネア共和国</text>
+  <text x="40" y="500" font-size="14" fill="#4c5a40">首都パリス（南西）／術式の学問</text>
+  <text x="40" y="560" font-size="13" fill="#4c5a40">国境の町ランツ</text>
+  <circle cx="210" cy="550" r="4" fill="#4c5a40"/>
+  <text x="70" y="620" font-size="13" fill="#4c5a40">ヴェル州（791年にグラウへ）</text>
+
+  <!-- 南の山（オルネアとの国境） -->
+  <path d="M520 760 C480 740 420 700 360 640 C300 560 250 470 230 380" fill="none" stroke="#8a7a5a" stroke-width="2" stroke-dasharray="3 5"/>
+  <g fill="#9a8a6a">
+    <path d="M300 600 l12 -22 l12 22 z"/><path d="M340 650 l12 -22 l12 22 z"/><path d="M385 690 l12 -22 l12 22 z"/><path d="M250 500 l12 -22 l12 22 z"/>
+  </g>
+  <text x="300" y="720" font-size="13" fill="#6a5a3a">南の山の国境</text>
+
+  <!-- ノルヴァ王国 -->
+  <path d="M190 110 C240 160 290 180 330 190 C380 200 430 212 500 222 C560 230 620 228 700 215 C730 225 750 250 760 290 C770 360 780 440 790 520 C800 600 790 680 780 760 H520 C480 740 420 700 360 640 C300 560 250 470 230 380 C210 300 200 200 190 110 Z" fill="#efe3c4" stroke="#7a5a2a" stroke-width="3"/>
+  <text x="430" y="470" font-size="34" fill="#7a3a1a">ノルヴァ王国</text>
+  <text x="440" y="498" font-size="13" fill="#7a3a1a">山がちな内陸国／人口620万</text>
+
+  <!-- エルデ川 -->
+  <path d="M470 740 C460 660 470 600 480 540 C490 470 470 420 455 380 C430 320 400 260 360 200 C330 150 300 110 270 70 C250 45 230 20 210 0" fill="none" stroke="#5f8fb0" stroke-width="5"/>
+  <text x="250" y="40" font-size="13" fill="#3f6f90">エルデ川の河口（グラウ領）</text>
+  <text x="485" y="650" font-size="13" fill="#3f6f90">エルデ川</text>
+
+  <!-- ザイン峡谷 -->
+  <path d="M520 222 C515 260 505 290 495 320" fill="none" stroke="#8a5a2a" stroke-width="18" stroke-opacity="0.25"/>
+  <text x="530" y="270" font-size="14" fill="#7a3a1a">ザイン峡谷</text>
+  <text x="530" y="288" font-size="12" fill="#7a3a1a">白脈（導石の大鉱脈）・北の砦（要塞8）</text>
+  <!-- 砦 -->
+  <rect x="507" y="236" width="12" height="12" fill="#7a3a1a"/>
+  <!-- 白脈 -->
+  <circle cx="500" cy="300" r="7" fill="#ffffff" stroke="#7a3a1a" stroke-width="2"/>
+
+  <!-- 北部鉄道 -->
+  <path d="M460 400 L470 360 L485 330 L500 300 L512 262 L520 222 L540 160 L570 90" fill="none" stroke="#333" stroke-width="3" stroke-dasharray="10 5"/>
+  <text x="580" y="130" font-size="12" fill="#333">北部鉄道（グラウの資本）</text>
+  <g font-size="12" fill="#333">
+    <circle cx="470" cy="360" r="4"/><text x="380" y="364">ハーゼル</text>
+    <circle cx="485" cy="330" r="4"/><text x="388" y="334">ブルンネン</text>
+    <circle cx="492" cy="314" r="4"/><text x="365" y="318">ヴァイセンタール（機関庫）</text>
+    <circle cx="512" cy="262" r="4"/><text x="400" y="258">シュタイン峠（仕掛け）</text>
+    <circle cx="520" cy="222" r="5" fill="#7a3a1a"/><text x="430" y="216">国境の駅</text>
+  </g>
+
+  <!-- 首都リーネ -->
+  <circle cx="460" cy="405" r="9" fill="#7a3a1a"/>
+  <text x="350" y="412" font-size="20" fill="#7a3a1a">首都リーネ</text>
+
+  <!-- 東の線 -->
+  <path d="M460 405 L560 420 L650 440 L720 450 L780 455" fill="none" stroke="#333" stroke-width="3" stroke-dasharray="10 5"/>
+  <text x="560" y="410" font-size="12" fill="#333">東の線</text>
+  <text x="640" y="430" font-size="11" fill="#333">ヴェルタ川の鉄橋（仕掛け）</text>
+  <circle cx="780" cy="455" r="5" fill="#7a3a1a"/>
+  <text x="700" y="478" font-size="13" fill="#7a3a1a">ストルナ（積み替えの駅）</text>
+
+  <!-- 東部三郡 -->
+  <path d="M620 470 C680 470 740 480 775 500 C785 560 785 620 780 680 C720 680 660 660 620 630 C600 580 605 520 620 470 Z" fill="#e7d2a8" fill-opacity="0.7" stroke="#a06a2a" stroke-dasharray="6 4"/>
+  <text x="650" y="560" font-size="16" fill="#7a3a1a">東部三郡</text>
+  <text x="640" y="578" font-size="11" fill="#7a3a1a">ヴェスキ人が六割</text>
+  <g font-size="12" fill="#333">
+    <circle cx="690" cy="610" r="4"/><text x="700" y="614">ドブラ</text>
+    <circle cx="650" cy="640" r="4"/><text x="600" y="660">ヴェリコ</text>
+  </g>
+
+  <!-- ミレー港 -->
+  <circle cx="470" cy="700" r="6" fill="#3f6f90"/>
+  <text x="485" y="705" font-size="13" fill="#3f6f90">ミレー港（川の港、セレスの商船）</text>
+
+  <!-- 凡例 -->
+  <g transform="translate(20,690)" font-size="11" fill="#333">
+    <rect x="0" y="0" width="235" height="62" fill="#fffaf0" stroke="#aaa"/>
+    <line x1="10" y1="16" x2="40" y2="16" stroke="#333" stroke-width="3" stroke-dasharray="10 5"/><text x="48" y="20">鉄道</text>
+    <line x1="110" y1="16" x2="140" y2="16" stroke="#5f8fb0" stroke-width="4"/><text x="148" y="20">川</text>
+    <rect x="10" y="30" width="10" height="10" fill="#7a3a1a"/><text x="28" y="40">砦・主な町</text>
+    <circle cx="125" cy="35" r="5" fill="#fff" stroke="#7a3a1a" stroke-width="2"/><text x="136" y="40">白脈</text>
+    <text x="10" y="56" fill="#777">配置はおおよそ。縮尺は正しくない</text>
+  </g>
+</svg>

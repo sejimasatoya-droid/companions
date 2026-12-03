@@ -593,6 +593,9 @@ def work_on_duty(st, man_days):
             v = next((x for x in st["村"] if x["名"] == cur["村"]), None)
             if v is not None and key in ("民心", "開発", "治安", "門徒の力"):
                 v[key] = max(0, min(100, v.get(key, 50) + dv))
+                if key in ("民心", "治安") and dv > 0:
+                    bk = key + "の基"
+                    v[bk] = min(90, v.get(bk, 55 if key == "民心" else 50) + max(1, round(dv / 2)))
             else:
                 apply_effect(st, key, dv, "務め：" + cur["名"])
         notify(st, "【務め】%s（%s）が片づいた。%s" % (cur["名"], cur["村"], "・".join("%s %+g" % kv for kv in cur.get("効果", {}).items())), "務め")
@@ -724,11 +727,12 @@ def do_economy(st, r):
     # 村の指標は、何もなければゆっくり元へ戻る（月の初め）
     if w == 1:
         for v in st["村"]:
-            for key, home in [("民心", 55), ("治安", 50)]:
+            # 戻り先（基）は、長く残る手入れで上がる（瀬島の希望、天文17年五月）
+            for key, home in [("民心", v.get("民心の基", 55)), ("治安", v.get("治安の基", 50))]:
                 if v.get(key, home) < home:
-                    v[key] += 1
+                    v[key] = min(home, v[key] + 1)
                 elif v.get(key, home) > home:
-                    v[key] -= 1
+                    v[key] = max(home, v[key] - 1)
 
 
 # ---------------------------------------------------------------- クロック
@@ -741,6 +745,8 @@ def do_clocks(st, r):
         if c.get("始まり") and st["t"] < t_of(*c["始まり"]):
             continue
         p = c.get("週の確率", 0.02)
+        if cid == "eki" and "疱瘡の用心" in st["旗"]:
+            p *= 0.5  # 子らを人の集まる所に近づけない用心
         if c.get("季節の重み"):
             p *= c["季節の重み"].get(season(m), 1.0)
         last = st.setdefault("クロック_最後", {}).get(cid, -999)
@@ -941,7 +947,7 @@ def resolve_faction_act(st, r, fid, act, enemies):
             notify(st, "【%s が兵を出した】瀬島家に向かってくる。数はおよそ %d。合戦か、籠もるか、和を乞うか（GM：`合戦 始める` か `籠城 始める`）" % (name, round(f.get("兵", 50) * r.uniform(0.6, 0.9))), "瀬島家への攻め")
             return
         res = auto_battle(st, r, f, g)
-        notify(st, "【%s が %s を攻めた】%s" % (name, g["名"], res), "勢力の戦", stop=ring_of_faction(g) <= st["圏"] + 1 or ring_of_faction(f) <= st["圏"] + 1)
+        notify(st, "【%s が %s を攻めた】%s" % (name, g["名"], res), "勢力の戦", stop=ring_of_faction(g) <= st["圏"] or ring_of_faction(f) <= st["圏"])
     elif act == "調略":
         others = [o for o in st["勢力"] if o != fid and not st["勢力"][o].get("滅亡") and ring_of_faction(st["勢力"][o]) <= sim_range(st)]
         if others:
@@ -1402,10 +1408,14 @@ def advance_one(st, r):
     # 年の初めの処理：関係の弱い感情は0へ寄る
     if m == 1 and w == 1:
         for who, rel in st["関係"].items():
+            base = rel.get("基", {})
             for k in ("好意", "信頼"):
                 v = rel.get(k, 0)
-                if -2 <= v <= 3 and v != 0:
-                    rel[k] = v - 1 if v > 0 else v + 1
+                b = base.get(k, 0)
+                if v > b:
+                    rel[k] = v - 1
+                elif v < b:
+                    rel[k] = v + 1
         for f in st["勢力"].values():
             if not f.get("滅亡"):
                 faction_leader(st, f)
@@ -1565,7 +1575,10 @@ def cmd_rel(args):
     lo, hi = (-5, 5) if args.項目 in ("信頼", "好意") else (0, 5) if args.項目 == "警戒" else (-9, 9)
     before = rel.get(args.項目, 0)
     rel[args.項目] = max(lo, min(hi, before + args.増減))
-    st["関係の履歴"].append([st["t"], args.人物, args.項目, before, rel[args.項目], args.理由])
+    if args.残る and args.項目 in ("信頼", "好意"):
+        base = rel.setdefault("基", {})
+        base[args.項目] = max(lo, min(hi, base.get(args.項目, 0) + args.増減))
+    st["関係の履歴"].append([st["t"], args.人物, args.項目, before, rel[args.項目], args.理由 + ("（残る）" if args.残る else "")])
     save_state(st)
     print("%s の %s：%d → %d（%s）" % (args.人物, args.項目, before, rel[args.項目], args.理由))
 
@@ -1714,7 +1727,7 @@ def main():
     p = sp.add_parser("見る"); p.add_argument("対象", nargs="?"); p.add_argument("--gm", action="store_true"); p.add_argument("--年", type=int); p.set_defaults(f=cmd_show)
     p = sp.add_parser("判定"); p.add_argument("能力"); p.add_argument("修正", type=int, nargs="?", default=0); p.add_argument("--理由"); p.set_defaults(f=cmd_check)
     p = sp.add_parser("対抗"); p.add_argument("能力"); p.add_argument("相手"); p.add_argument("--相手の能力"); p.add_argument("--修正", type=int, default=0); p.set_defaults(f=cmd_oppose)
-    p = sp.add_parser("関係"); p.add_argument("人物"); p.add_argument("項目", choices=["信頼", "好意", "警戒", "貸し"]); p.add_argument("増減", type=int); p.add_argument("理由"); p.set_defaults(f=cmd_rel)
+    p = sp.add_parser("関係"); p.add_argument("人物"); p.add_argument("項目", choices=["信頼", "好意", "警戒", "貸し"]); p.add_argument("増減", type=int); p.add_argument("理由"); p.add_argument("--残る", action="store_true", help="長く残る変化（戻り先も動かす）"); p.set_defaults(f=cmd_rel)
     p = sp.add_parser("資源"); p.add_argument("名"); p.add_argument("増減", type=float); p.add_argument("理由"); p.set_defaults(f=cmd_res)
     p = sp.add_parser("村"); p.add_argument("村"); p.add_argument("項目"); p.add_argument("増減", type=float); p.add_argument("理由"); p.set_defaults(f=cmd_village)
     p = sp.add_parser("旗"); p.add_argument("動作", choices=["立てる", "下ろす"]); p.add_argument("旗"); p.set_defaults(f=cmd_flag)

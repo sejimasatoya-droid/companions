@@ -65,14 +65,22 @@ def save_state(st, snapshot=False):
             os.remove(p)
 
 
+USE_SYSTEM_RANDOM = True  # 瀬島の希望（天文13年十月）：OSの真の乱数で、一回ごとに振る。たどり直しはできない
+
+
 def rng(st):
-    """状態に乱数の種を持たせ、毎回つづきから振る（やり直しで目が変わらない）"""
+    """乱数。もとは状態に種を持たせて続きから振っていた（たどり直せる）。
+    天文13年十月から、OSの乱数（SystemRandom）で振る"""
+    if USE_SYSTEM_RANDOM:
+        return random.SystemRandom()
     r = random.Random()
     r.setstate(_decode_rs(st["rng"]))
     return r
 
 
 def keep_rng(st, r):
+    if isinstance(r, random.SystemRandom):
+        return
     st["rng"] = _encode_rs(r.getstate())
 
 
@@ -361,8 +369,8 @@ def roll_check(r, value, mod=0):
         res = "大成功"
     elif d <= target:
         res = "成功"
-    elif d >= 96:
-        res = "大失敗"
+    elif d >= 100:
+        res = "大失敗"  # 100だけ（瀬島の希望。もとは96〜100）
     else:
         res = "失敗"
     return d, target, res
@@ -478,9 +486,17 @@ def cmd_ji(args):
         if ji.get("最後に使った週") == st["t"]:
             sys.exit("今週はもう使った。")
         ji["最後に使った週"] = st["t"]
-        log(st, "字「%s」を使った：%s" % (ji.get("字"), args.文 or ""))
+        if args.十人力:
+            if args.十人力 not in st["過ごし方"]:
+                sys.exit("十人力は、今週の過ごし方の一つに使う（今週：%s）" % "・".join(st["過ごし方"]))
+            st["十人力"] = args.十人力
+        log(st, "字「%s」を使った：%s%s" % (ji.get("字"), args.文 or "", "（十人力：%s）" % args.十人力 if args.十人力 else ""))
         save_state(st)
         print("字「%s」を使った（%s）。次に使えるのは来週。" % (ji.get("字"), datestr(st["t"])))
+    elif args.動作 == "常に":
+        st["十人力_常"] = args.十人力
+        save_state(st)
+        print("これから毎週、十人力を「%s」に使う（字をほかに使った週は除く）" % args.十人力 if args.十人力 else "毎週の十人力をやめた")
     else:
         print("字：%s（%s）／効き目：%s／今週：%s" % (ji.get("字"), ji.get("読み"), ji.get("効き目"),
               "使った" if ji.get("最後に使った週") == st["t"] else "使える"))
@@ -517,7 +533,23 @@ def do_routine(st, r):
     pc = st["主人公"]
     st["今週の修練"] = {}
     tired = 0
-    for name, days in st["過ごし方"].items():
+    jur = st.pop("十人力", None)  # 字「十」：その週の過ごし方の一日を十日分にする
+    week = st["t"] - 1  # 過ごし方は、いま終わった週のぶん
+    if not jur and st.get("十人力_常") and st["字"].get("最後に使った週") != week:
+        jur = st["十人力_常"]
+        st["字"]["最後に使った週"] = week
+    routine = dict(st["過ごし方"])
+    # 始められる務めがない週は、「領の務め」の日を代わりの過ごし方にする（瀬島の決めごと）
+    if routine.get("領の務め") and not any(
+            not d.get("済み") and (not d.get("始まり") or st["t"] >= t_of(*d["始まり"])) for d in st.get("務め", [])):
+        sub = st.get("務め_代わり", "評定に控える")
+        routine[sub] = routine.get(sub, 0) + routine.pop("領の務め")
+        if jur == "領の務め":
+            jur = sub
+    for name, days in routine.items():
+        tired_days = days  # 十人力の日の疲れは、ふつうの一日分のまま（瀬島の希望）
+        if name == jur and days > 0:
+            days = days + 9
         a = acts.get(name)
         if not a:
             continue
@@ -530,7 +562,9 @@ def do_routine(st, r):
             if g > 0:
                 st["今週の修練"][stat] = True
             pc_gain(st, stat, g, name)
-        tired += a.get("疲れ", 0) * days
+        tired += a.get("疲れ", 0) * tired_days
+        if name == "領の務め":
+            work_on_duty(st, days)
     pc["疲れ"] = max(0, min(10, pc.get("疲れ", 0) + tired))
     # 年相応の自然な伸び：暮らしているだけで、年の曲線の85%までは少しずつ伸びる
     age = age_at(pc, st["t"])
@@ -538,6 +572,52 @@ def do_routine(st, r):
         floor_ = pc["素質"][stat] * curve(stat, age, pc.get("成長型", {}).get(stat, "普通")) * 0.85
         if pc["能力"][stat] < floor_:
             pc_gain(st, stat, 0.6, "暮らし")
+
+
+# ---------------------------------------------------------------- 領の務め（普請・困りごと）
+def work_on_duty(st, man_days):
+    """過ごし方「領の務め」：選んだ普請に人日を足す（十人力の日は10人日）。片づけば効き目を入れる"""
+    duties = st.setdefault("務め", [])
+    def ready(d):
+        return not d.get("済み") and (not d.get("始まり") or st["t"] >= t_of(*d["始まり"]))
+    cur = next((d for d in duties if d["名"] == st.get("今の務め") and ready(d)), None)
+    if cur is None:
+        cur = next((d for d in duties if ready(d)), None)
+        if cur is None:
+            return
+        st["今の務め"] = cur["名"]
+    cur["進み"] = round(cur.get("進み", 0) + man_days, 1)
+    if cur["進み"] >= cur["人日"]:
+        cur["済み"] = st["t"]
+        for key, dv in cur.get("効果", {}).items():
+            v = next((x for x in st["村"] if x["名"] == cur["村"]), None)
+            if v is not None and key in ("民心", "開発", "治安", "門徒の力"):
+                v[key] = max(0, min(100, v.get(key, 50) + dv))
+            else:
+                apply_effect(st, key, dv, "務め：" + cur["名"])
+        notify(st, "【務め】%s（%s）が片づいた。%s" % (cur["名"], cur["村"], "・".join("%s %+g" % kv for kv in cur.get("効果", {}).items())), "務め")
+        st["今の務め"] = None
+
+
+def cmd_duty(args):
+    st = load_state()
+    duties = st.setdefault("務め", [])
+    if args.動作 == "足す":
+        duties.append({"名": args.名, "村": args.村, "人日": args.人日, "進み": 0, "効果": json.loads(args.効果 or "{}"), "メモ": args.メモ or ""})
+        save_state(st)
+        print("務めを足した：%s（%s、%s人日）" % (args.名, args.村, args.人日))
+    elif args.動作 == "選ぶ":
+        if not any(d["名"] == args.名 and not d.get("済み") for d in duties):
+            sys.exit("その務めはない（または済み）")
+        st["今の務め"] = args.名
+        save_state(st)
+        print("これから「領の務め」の日は、%s に当たる" % args.名)
+    else:
+        print("| 務め | 村 | 進み | 片づいたときの効き目 | メモ |")
+        print("|---|---|---|---|---|")
+        for d in duties:
+            mark = "済" if d.get("済み") else ("▶" if d["名"] == st.get("今の務め") else "")
+            print("| %s%s | %s | %s/%s人日 | %s | %s |" % (mark, d["名"], d["村"], d.get("進み", 0), d["人日"], "・".join("%s %+g" % kv for kv in d.get("効果", {}).items()), d.get("メモ", "")))
 
 
 # ---------------------------------------------------------------- 家と村の暮らし
@@ -598,11 +678,32 @@ def do_economy(st, r):
             ie["兵糧"] = keep
             ie["銭"] = round(ie["銭"] + sold * price, 1)
             notify(st, "家老が余った米 %.0f 石を売った（%.1f 貫）" % (sold, sold * price), "売り", stop=False)
+        debt = ie.get("借り_井波屋", 0)
+        if debt > 0:
+            pay = min(debt, max(0, ie["銭"] - 8))
+            if pay > 0:
+                ie["銭"] = round(ie["銭"] - pay, 1)
+                ie["借り_井波屋"] = round(debt - pay, 1)
+                notify(st, "井波屋へ %.1f 貫を返した（残り %.1f 貫）" % (pay, ie["借り_井波屋"]), "家計", stop=False)
     # 瑞泉寺への役（正月・七月）。門徒の組に入って所領を保つ代わり
     if (m == 1 or m == 7) and w == 3:
         yaku = ec.get("寺への役_貫", 5)
         ie["銭"] = round(ie["銭"] - yaku, 1)
         notify(st, "瑞泉寺への役銭 %s 貫を納めた" % yaku, "支払い", stop=False)
+    # 元服までは、家計は大人が回す（瀬島の希望：元服までは何もしなくても何とか回る）
+    if "元服" not in st["旗"]:
+        if ie["銭"] < 1:
+            need = round(5 - ie["銭"], 1)
+            ie["銭"] = round(ie["銭"] + need, 1)
+            ie["借り_井波屋"] = round(ie.get("借り_井波屋", 0) + need, 1)
+            notify(st, "母が井波屋から %.1f 貫を借りた（借りの合計 %.1f 貫。十一月の米の売りで返す）" % (need, ie["借り_井波屋"]), "家計（大人の差配）", stop=False)
+        weeks_left = ((10 - m) * 4 + (2 - w)) % 48 or 48
+        if ie["兵糧"] < weeks_left * ec.get("週の食い扶持_石", 2.1) * 0.5 and ie["兵糧"] < 20:
+            buy = 10
+            cost = buy * ec.get("米1石_貫", 0.5) * 1.3
+            ie["兵糧"] = round(ie["兵糧"] + buy, 1)
+            ie["銭"] = round(ie["銭"] - cost, 1)
+            notify(st, "家老が米 %d 石を買い入れた（%.1f 貫）" % (buy, cost), "家計（大人の差配）", stop=False)
     # 底をついた
     if ie["銭"] < 0:
         first = "金欠" not in st.setdefault("状態の旗", [])
@@ -1323,7 +1424,9 @@ def advance_one(st, r):
     do_dreams(st, r)
     do_routine(st, r)
     pc_aging(st)
-    pc["疲れ"] = max(0, pc.get("疲れ", 0) - (2 if st["過ごし方"].get("休む") else 1))
+    # 毎週抜ける疲れ：1（休む日があれば2）＋体力÷50（瀬島の希望：体力が高いほど疲れが抜ける）
+    recover = (2 if st["過ごし方"].get("休む") else 1) + pc["能力"].get("体力", 0) / 50.0
+    pc["疲れ"] = round(max(0, pc.get("疲れ", 0) - recover), 2)
 
 
 def cmd_advance(args):
@@ -1591,7 +1694,7 @@ def cmd_trial(args):
             st["t"] += 1
             do_routine(st, r)
             pc_aging(st)
-            pc["疲れ"] = max(0, pc["疲れ"] - (2 if plan.get("休む") else 1))
+            pc["疲れ"] = max(0, pc["疲れ"] - (2 if plan.get("休む") else 1) - pc["能力"].get("体力", 0) / 50.0)
         a = int(age_at(pc, st["t"]))
         if a % 2 == 0 or yr == args.年 - 1:
             npc = {s: round(args.素質 * curve(s, a, "普通")) for s in STATS}
@@ -1605,7 +1708,7 @@ def main():
 
     p = sp.add_parser("始める"); p.add_argument("--seed", type=int); p.add_argument("--force", action="store_true"); p.set_defaults(f=cmd_start)
     p = sp.add_parser("素質"); p.add_argument("動作", choices=["振る", "選ぶ"]); p.add_argument("番号", type=int, nargs="?"); p.set_defaults(f=cmd_sosh)
-    p = sp.add_parser("字"); p.add_argument("動作", choices=["引く", "効き目", "使う", "見る"]); p.add_argument("文", nargs="?"); p.set_defaults(f=cmd_ji)
+    p = sp.add_parser("字"); p.add_argument("動作", choices=["引く", "効き目", "使う", "常に", "見る"]); p.add_argument("文", nargs="?"); p.add_argument("--十人力", help="字「十」：十日分にする過ごし方の名"); p.set_defaults(f=cmd_ji)
     p = sp.add_parser("過ごし方"); p.add_argument("割り振り", nargs="+"); p.set_defaults(f=cmd_routine)
     p = sp.add_parser("進める"); p.add_argument("週", type=int, nargs="?", default=1); p.set_defaults(f=cmd_advance)
     p = sp.add_parser("見る"); p.add_argument("対象", nargs="?"); p.add_argument("--gm", action="store_true"); p.add_argument("--年", type=int); p.set_defaults(f=cmd_show)
@@ -1623,6 +1726,7 @@ def main():
     p = sp.add_parser("合戦"); p.add_argument("動作", choices=["始める", "布陣", "先陣", "本戦", "締める", "見る"]); p.add_argument("選択", nargs="?")
     p.add_argument("--名"); p.add_argument("--地形", default="平地", choices=list(TERRAIN)); p.add_argument("--味方"); p.add_argument("--敵"); p.set_defaults(f=cmd_battle)
     p = sp.add_parser("籠城"); p.add_argument("動作", choices=["始める", "見る"]); p.add_argument("--名"); p.add_argument("--攻め"); p.add_argument("--守り"); p.set_defaults(f=cmd_siege)
+    p = sp.add_parser("務め"); p.add_argument("動作", choices=["足す", "選ぶ", "見る"]); p.add_argument("名", nargs="?"); p.add_argument("--村"); p.add_argument("--人日", type=float); p.add_argument("--効果"); p.add_argument("--メモ"); p.set_defaults(f=cmd_duty)
     p = sp.add_parser("乱数"); p.add_argument("理由"); p.set_defaults(f=cmd_roll)
     p = sp.add_parser("戻す"); p.add_argument("t", type=int); p.set_defaults(f=cmd_rollback)
     p = sp.add_parser("試す"); p.add_argument("--素質", type=int, default=80); p.add_argument("--年", type=int, default=20); p.add_argument("--seed", type=int, default=1); p.add_argument("割り振り", nargs="+"); p.set_defaults(f=cmd_trial)

@@ -23,6 +23,7 @@ python dnd/rules/lookup.py "goblin warrior" --src srd2024 --show
 python dnd/rules/lookup.py fireball --type Spells --show
 python dnd/rules/lookup.py --list                         # 入っているソースと種類
 python dnd/rules/dice.py 1d20+5 2d6+3 4d6kh3 1d20adv
+cd dnd/rules && python3 -c "from sim import *; run('狼×2',1,lambda:WOLF(2))"   # ソロ戦闘の勝率テスト
 ```
 
 ### 入っているソース

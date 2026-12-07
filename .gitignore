@@ -4,3 +4,4 @@ pdfs/
 
 # D&D のルールデータ（dnd/rules/fetch.py で取り直せる。容量が大きいので上げない）
 dnd/rules/data/
+__pycache__/

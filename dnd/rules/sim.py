@@ -18,9 +18,11 @@ def d20(adv=0):
     return max(a,b) if adv>0 else min(a,b) if adv<0 else a
 
 def teran(level):
-    hp={1:12,2:20,3:28,4:36,5:44}[level]
-    return dict(hp=hp,max=hp,ac=17,tohit=7+(2 if level>=2 else 0),mtohit=7,dex=5,wis=4,
-                slots={1:2,2:2,3:3,4:3,5:6}[level],hm=2,hw=1,level=level,spd=35)
+    hp={1:12,2:20,3:28,4:36,5:44,6:52,7:60,8:68,9:76,10:84}[level]
+    # 6レベル以上は〈月弦〉（+1）と習熟の伸びを入れる。追加攻撃はまだ数えない（実戦はもっと有利）
+    tohit=7+(2 if level>=2 else 0) if level<=5 else (11 if level<=8 else 12)
+    return dict(hp=hp,max=hp,ac=17,tohit=tohit,mtohit=7 if level<=5 else 8,dex=5,wis=4,
+                slots={1:2,2:2,3:3,4:3,5:6,6:6,7:7,8:8,9:9,10:10}[level],hm=2 if level<5 else 3,hw=1,level=level,spd=35 if level<6 else 45)
 
 def mk(name,ac,hp,atks,spd=30,init=1,reach=5,ranged=None,special=None,n=1):
     return [dict(name=f"{name}{i+1}",ac=ac,hp=hp,max=hp,atks=atks,spd=spd,init=init,reach=reach,

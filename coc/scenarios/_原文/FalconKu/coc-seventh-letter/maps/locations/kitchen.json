@@ -1,0 +1,17 @@
+{
+  "id": "kitchen",
+  "name": "伊迪丝的厨房",
+  "world_id": "halsey_house",
+  "connected_to": [
+    "hall",
+    "basement"
+  ],
+  "content": "两把椅子三个茶杯，第三个在窗边杯口朝下。橱柜六罐茶叶贴着六个名字。",
+  "keywords": [
+    "厨房",
+    "茶",
+    "茶杯",
+    "伊迪丝"
+  ],
+  "tier": "background"
+}

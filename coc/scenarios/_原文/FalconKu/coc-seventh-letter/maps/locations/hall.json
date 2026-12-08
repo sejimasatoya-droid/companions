@@ -1,0 +1,17 @@
+{
+  "id": "hall",
+  "name": "门厅",
+  "world_id": "halsey_house",
+  "connected_to": [
+    "kitchen",
+    "room201"
+  ],
+  "content": "褐石门厅，楼梯窄，扶手摸得发亮。抽屉里有 1893 年至今的租房登记簿。",
+  "keywords": [
+    "门厅",
+    "楼梯",
+    "登记簿",
+    "抽屉"
+  ],
+  "tier": "background"
+}

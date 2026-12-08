@@ -1,0 +1,17 @@
+{
+  "id": "coroner",
+  "name": "验尸官办公室",
+  "world_id": "halsey_house",
+  "connected_to": [
+    "newspaper",
+    "hall"
+  ],
+  "content": "市政厅地下室。埃德加报告备注：手指有茧、胃内无食、房内水杯是满的。",
+  "keywords": [
+    "验尸官",
+    "报告",
+    "备注",
+    "脱水"
+  ],
+  "tier": "background"
+}

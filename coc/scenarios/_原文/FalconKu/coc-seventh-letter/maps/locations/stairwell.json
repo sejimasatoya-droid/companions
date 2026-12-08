@@ -1,0 +1,17 @@
+{
+  "id": "stairwell",
+  "name": "楼梯间",
+  "world_id": "halsey_house",
+  "connected_to": [
+    "basement",
+    "room201"
+  ],
+  "content": "五十三级？不，四层褐石，每层十七级。三楼那层有三间长期空置，门把有灰。",
+  "keywords": [
+    "楼梯",
+    "空房",
+    "门把",
+    "灰"
+  ],
+  "tier": "background"
+}

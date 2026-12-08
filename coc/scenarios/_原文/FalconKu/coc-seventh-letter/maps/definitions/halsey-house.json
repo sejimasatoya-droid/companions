@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "id": "halsey-house",
+  "name": "霍尔西公寓与西区街角",
+  "mode": "graph",
+  "worlds": [
+    "halsey_house"
+  ],
+  "default": true,
+  "nodes": [
+    {
+      "location_ref": "hall",
+      "x": 0,
+      "y": 26
+    },
+    {
+      "location_ref": "kitchen",
+      "x": -22,
+      "y": 20
+    },
+    {
+      "location_ref": "basement",
+      "x": -22,
+      "y": 0
+    },
+    {
+      "location_ref": "stairwell",
+      "x": -4,
+      "y": 8
+    },
+    {
+      "location_ref": "room201",
+      "x": 16,
+      "y": 14
+    },
+    {
+      "location_ref": "wallpaper",
+      "x": 16,
+      "y": 2
+    },
+    {
+      "location_ref": "postbox",
+      "x": 34,
+      "y": 20
+    },
+    {
+      "location_ref": "newspaper",
+      "x": 30,
+      "y": -6
+    },
+    {
+      "location_ref": "coroner",
+      "x": 12,
+      "y": -14
+    }
+  ],
+  "default_view": {
+    "x": 0,
+    "y": 0,
+    "zoom": 1
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "postbox",
+  "name": "街角邮筒",
+  "world_id": "halsey_house",
+  "connected_to": [
+    "hall",
+    "newspaper"
+  ],
+  "content": "铸铁，漆掉一半。底座内侧六个铅笔日期，最近一个是三天前。投信口有摩擦亮痕。",
+  "keywords": [
+    "邮筒",
+    "邮戳",
+    "日期",
+    "亮痕"
+  ],
+  "tier": "core"
+}

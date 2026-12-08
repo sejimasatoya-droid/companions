@@ -1,0 +1,14 @@
+{
+  "locale_schema_version": 1,
+  "locale": "zh-CN",
+  "target": {
+    "kind": "adventure",
+    "id": "seventh-letter"
+  },
+  "fields": {
+    "tutorial": {
+      "name": "第七封信",
+      "summary": "六封笔迹不同的信都劝收信人别拆第七封。收信人已经死了，第七封在你手上。"
+    }
+  }
+}

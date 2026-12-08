@@ -1,0 +1,17 @@
+{
+  "id": "room201",
+  "name": "二楼东侧（201）",
+  "world_id": "halsey_house",
+  "connected_to": [
+    "hall",
+    "wallpaper"
+  ],
+  "content": "床铺着，桌面无灰，打字机色带是湿的。墙纸靠书桌那面三处鼓起。四十七张只有开头的纸。",
+  "keywords": [
+    "房间",
+    "打字机",
+    "墙纸",
+    "书桌"
+  ],
+  "tier": "core"
+}

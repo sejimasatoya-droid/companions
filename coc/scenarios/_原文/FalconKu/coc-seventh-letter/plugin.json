@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "content_schema_version": 2,
+  "locale_schema_version": 1,
+  "default_locale": "zh-CN",
+  "supported_locales": [
+    "zh-CN"
+  ],
+  "id": "coc-seventh-letter",
+  "name": "第七封信",
+  "version": "1.0.3",
+  "description": "《克苏鲁的呼唤》7 版原创短冒险：六封笔迹不同的信都劝收信人别拆第七封，而他已经死了。3 章 16 节点 5 结局，约 90 分钟。",
+  "compatible_rulesets": [
+    "coc7"
+  ],
+  "plugin_type": "content-pack",
+  "content_profile": "adventure-module",
+  "content_delivery_mode": "catalog",
+  "license": "CC-BY-NC-4.0",
+  "config_schema": "config.schema.json",
+  "adventure_packages": [
+    "adventures/seventh-letter"
+  ],
+  "capabilities": [
+    "content.world"
+  ],
+  "permissions": [
+    "content.read"
+  ],
+  "contributes": {
+    "world_templates": [
+      "content/worlds/*.json"
+    ],
+    "lorebooks": [
+      "content/lorebooks/*.json"
+    ],
+    "map_definitions": [
+      "maps/definitions/*.json"
+    ],
+    "map_locations": [
+      "maps/locations/*.json"
+    ]
+  },
+  "docs": "README.md"
+}

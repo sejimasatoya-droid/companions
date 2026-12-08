@@ -1,0 +1,16 @@
+{
+  "id": "wallpaper",
+  "name": "墙纸下",
+  "world_id": "halsey_house",
+  "connected_to": [
+    "room201"
+  ],
+  "content": "六行铅笔刻名，间隔十二年同月。第七行刻了一半「E.R.」。最下方「第一位收信人，1893，伊·霍」。",
+  "keywords": [
+    "墙纸",
+    "刻名",
+    "1893",
+    "伊霍"
+  ],
+  "tier": "core"
+}

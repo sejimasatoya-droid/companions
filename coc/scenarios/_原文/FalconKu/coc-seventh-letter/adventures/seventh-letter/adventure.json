@@ -1,0 +1,420 @@
+{
+  "schema_version": 2,
+  "kind": "adventure",
+  "id": "seventh-letter",
+  "format": "diceframe:adventure-graph-v2",
+  "source_ref": "diceframe-original:coc-seventh-letter",
+  "automation_level": "guided",
+  "name": "第七封信",
+  "summary": "六封笔迹不同的信都劝收信人别拆第七封。收信人已经死了，第七封在你手上。",
+  "estimated_minutes": 90,
+  "player_count": 3,
+  "chapters": [
+    {
+      "id": "six",
+      "name": "第一章：六封信"
+    },
+    {
+      "id": "room",
+      "name": "第二章：二楼东侧"
+    },
+    {
+      "id": "seventh",
+      "name": "第三章：第七封"
+    }
+  ],
+  "start_node_ids": [
+    "the_six"
+  ],
+  "nodes": [
+    {
+      "id": "the_six",
+      "type": "scene",
+      "chapter_id": "six",
+      "visibility": "public",
+      "name": "六封信",
+      "description": "六封信摊在埃德加的书桌上，纸色从发黄到新白，按年份从左到右排。\n\n落款是六个人名，笔迹各不相同：有律师式的工整、有左手写的歪斜、有一个几乎不会写字的抖。\n\n内容高度一致，几乎逐字相同：「不管你现在在做什么，别拆第七封。你拆了，下一个就是我。」\n\n但有一处不同：每一封的第三句。\n1915 那封：「我已经把它放回信封了。」\n1917 那封：「我把它烧了，它又回来了。」\n1919 那封：「我把它寄给了别人，我知道我不该。」\n1921 那封：「我没拆。我只是把它压在橡皮筋下面。」\n1924 那封：「我拆了。我写到这里手还在抖。」\n1926 那封只有三个字：「别学我。」\n\n邮戳年份 1915 到 1926，同一台邮筒。第六封的落款人，你们中有人认得：三年前在波士顿失踪的一位书商。\n\n（关键：六个人做了六种不同的选择，没有一种成功。这是全场最重要的暗示，但不要说出来。）",
+      "transitions": [
+        {
+          "to": "the_landlady"
+        }
+      ]
+    },
+    {
+      "id": "the_landlady",
+      "type": "decision",
+      "chapter_id": "six",
+      "visibility": "public",
+      "name": "房东伊迪丝",
+      "description": "伊迪丝·霍尔西在厨房泡茶，茶壶嘴对着空椅子。\n\n她说二楼东侧那间房「一直有人住」，停了两秒，改口说「一直没人住」。\n\n她能背出六位租客的名字和职业，一个不错：格雷老师、莫里森会计、刘洗衣工、帕克图书管理员、费舍尔钟表匠、吴排字工。但被问「他长什么样」时，她会停顿三秒，然后说「普通人的样子」。\n\n六个人，六次「普通人的样子」。\n\n她坚持每周打扫那间房，理由是「打字机不能闲着，会坏」。\n\n她不知道第七封信的存在——或者说，她拒绝知道。你们提到那封信时，她把茶壶提起来，又放下，说：「茶要凉了。」\n\n（她的围裙口袋里有三样东西：一串钥匙、一叠橡皮筋、一张对折的纸条。她一直没有把手伸进去。）",
+      "transitions": [
+        {
+          "to": "landlady_kitchen",
+          "choice_id": "stay_for_tea",
+          "choice_label": "留下来喝茶，把话问完"
+        },
+        {
+          "to": "room_above",
+          "choice_id": "go_up_now",
+          "choice_label": "不喝了，直接上二楼"
+        }
+      ],
+      "choice_mode": "exclusive"
+    },
+    {
+      "id": "room_above",
+      "type": "decision",
+      "chapter_id": "room",
+      "visibility": "public",
+      "name": "二楼东侧",
+      "description": "房间干净得不正常：床铺着，桌面无灰，打字机的色带还是湿的。\n\n这不是「打扫过的干净」，是「一直有人在用的干净」。\n\n墙纸是 1910 年代的款式，靠书桌那一面有三处鼓起，像底下压着东西。鼓起的形状是长条形的，刚好能放下一个人的名字。\n\n打字机上的纸只打了半行：「亲爱的——」，破折号拖得很长。\n\n桌角有一叠纸，四十七张，全部只有开头。最上面那张的墨还没干透。\n\n窗外对着街角邮筒。窗户可以从里面打开，没有锁。\n\n（两个选择：坐下来把这张纸打完，或者先撕开墙纸。做了一件，另一件就来不及了——打字机一旦开始，就不会停。）",
+      "choice_mode": "exclusive",
+      "transitions": [
+        {
+          "to": "the_typewriter",
+          "choice_id": "sit_and_type",
+          "choice_label": "坐下来，把这张纸打完"
+        },
+        {
+          "to": "the_wallpaper",
+          "choice_id": "tear_the_wallpaper",
+          "choice_label": "先撕开墙纸看下面"
+        }
+      ]
+    },
+    {
+      "id": "the_typewriter",
+      "type": "scene",
+      "chapter_id": "room",
+      "visibility": "public",
+      "name": "打字机",
+      "description": "第一个字敲下去之后，机器就不需要你们了。它自己打完一行：「亲爱的（你的名字），我知道你正站在桌边，右手离纸三英寸。」你们中有人下意识把手缩回去，纸上的下一行立刻补上：「现在你缩回去了。」打字机停顿，等着你们再敲一个字——只要再敲一个，它就会继续写下去，而且会越写越准。",
+      "transitions": [
+        {
+          "to": "the_seventh"
+        }
+      ]
+    },
+    {
+      "id": "the_wallpaper",
+      "type": "scene",
+      "chapter_id": "room",
+      "visibility": "public",
+      "name": "墙纸下面",
+      "description": "墙纸下是铅笔刻的名字和日期，一共六行，间隔都是十一年的同一个月。\n\n第七行已经刻了一半：E.R.，后面是空的。刻痕的深度和埃德加惯用的力道一致——是他自己刻的，就在三天前。\n\n最下面还有一行更早的字，几乎被磨平：「第一位收信人，1893，伊·霍。」\n\n伊·霍。伊迪丝·霍尔西。\n\n这栋楼 1893 年建成，她就是第一个住进这间房的人。那年她十九岁。\n\n六行刻痕的间隔都是十一年，但 1893 到 1926 只有三十三年，不够六行。说明这些日期是「预刻」的——第一个收信人刻下七个位置，让后来的人以为「十一年一次」。\n\n（真相：周期不是十一年，是「住客住不下去的时候」。埃德加不是时间到了，是他查得太深了。）",
+      "transitions": [
+        {
+          "to": "the_seventh"
+        }
+      ]
+    },
+    {
+      "id": "the_seventh",
+      "type": "decision",
+      "chapter_id": "seventh",
+      "visibility": "public",
+      "name": "第七封",
+      "description": "信封没有邮戳，没有寄信人，只在封口处按了一个很浅的指印。\n\n里面的纸很薄，对着窗光能看见字迹——那是你们各自的笔迹。\n\n你们可以：\n烧掉它。火焰是白的，没有烟。\n拆开它。信里写什么，你们读了就知道。\n在信封正面把收信人改成自己的名字，再投进街角的邮筒。\n把它寄给一个你们不认识的人。\n什么都不做，放回橡皮筋下面。\n\n窗外的街灯在十一点熄了。打字机开始响，一下，一下，很有耐心。",
+      "choice_mode": "exclusive",
+      "transitions": [
+        {
+          "to": "ending_ash",
+          "choice_id": "burn_it",
+          "choice_label": "烧掉它"
+        },
+        {
+          "to": "ending_read",
+          "choice_id": "open_it",
+          "choice_label": "拆开读"
+        },
+        {
+          "to": "ending_become",
+          "choice_id": "write_own_name",
+          "choice_label": "把收信人改成自己"
+        },
+        {
+          "to": "ending_forward",
+          "choice_id": "send_to_stranger",
+          "choice_label": "寄给一个不认识的人"
+        },
+        {
+          "to": "ending_none",
+          "choice_id": "put_it_back",
+          "choice_label": "放回橡皮筋下面，什么都不做"
+        }
+      ]
+    },
+    {
+      "id": "ending_ash",
+      "type": "ending",
+      "chapter_id": "seventh",
+      "visibility": "public",
+      "name": "结局：灰烬",
+      "description": "信烧得很快，火焰是白的，没有烟。打字机停了。房间里第一次安静下来，安静到你们听见自己的呼吸。你们下楼时，伊迪丝在厨房说：「他走了吗？」你们问谁，她说：「楼上那位。」第二天你们收到一张明信片，没有落款，只有一行打字机字体：「谢谢。现在轮到你了。」",
+      "transitions": []
+    },
+    {
+      "id": "ending_read",
+      "type": "ending",
+      "chapter_id": "seventh",
+      "visibility": "public",
+      "name": "结局：正文",
+      "description": "信里是一段叙事，写在你们正在做的事。第一句是「他拆开了信」。第二句是「他读到这一句时，抬头看了一眼打字机」。你们每往下读一行，房间里的东西就按信里写的动一次。读到最后一句时，纸还剩三分之一空白：「以下由收信人继续。」笔已经在你们手里了。",
+      "transitions": []
+    },
+    {
+      "id": "ending_become",
+      "type": "ending",
+      "chapter_id": "seventh",
+      "visibility": "public",
+      "name": "结局：下一位收信人",
+      "description": "信封上出现你们其中一个的名字，是你们自己的笔迹，但你们没有写。投进邮筒后第三天，信回到了霍尔西公寓，收信人是你们中的另一个人。伊迪丝把它放在门厅的托盘上，像过去十一年一样。墙纸上多了第七行名字，刻痕很新。八年后，会有人来收拾这间房，并在橡皮筋下面找到第八封。",
+      "transitions": []
+    },
+    {
+      "id": "landlady_kitchen",
+      "type": "scene",
+      "chapter_id": "six",
+      "visibility": "public",
+      "name": "三个茶杯",
+      "description": "厨房里两把椅子，桌上三个茶杯。第三个放在窗边，杯口朝下。\n\n伊迪丝泡茶很讲究：温杯、放茶、水开三次才冲。她问你们要不要糖，不管回答什么都放两块。\n\n你们可以看的东西：\n橱柜里六罐茶叶，标签上是六个名字——六位租客的名字，每一罐都开过，都少了一点。\n窗台第三个茶杯，杯底有很旧的茶渍，但杯子是干净的，说明每周都洗。\n墙上钉着 1915 年 10 月的一页日历，圈了一个日期。\n\n她说话时一直在做事：擦桌子、摆正椅子、把茶壶盖掀开又盖上。\n\n问到她自己的年龄，她说「六十八」。问到她在这栋楼住多久，她说「一直」。\n\n（她给六个人泡茶，泡了十一年。她不觉得这有什么不对。）",
+      "transitions": [
+        {
+          "to": "edgar_coroner"
+        },
+        {
+          "to": "room_above"
+        }
+      ]
+    },
+    {
+      "id": "edgar_coroner",
+      "type": "scene",
+      "chapter_id": "six",
+      "visibility": "public",
+      "name": "验尸官的备注",
+      "description": "验尸官姓凯里，办公室在市政厅地下室，桌上压着三百多份报告。\n\n他翻出埃德加那份，先念结论：「心脏衰竭。」然后自己补了一句：「这是句废话，所有人最后都是心脏衰竭。」\n\n备注栏有三条：\n一，右手食指与中指有新鲜茧，指甲缝有墨。\n二，胃内几乎无食物，呈极度脱水状。\n三，房内水杯是满的。\n\n凯里说，他见过写死的、饿死的、渴死的，但「渴死而水杯是满的」是第一次。\n\n他还提到一个细节：死者书桌上有四十七张打过字的纸，全部只有开头。他说：「像有人在练习写信，又一直不敢写完。」\n\n（如果玩家问「为什么是心脏」，凯里会说：「心脏不是原因，是结果。他连续打了三天字。」）",
+      "transitions": [
+        {
+          "to": "room_above"
+        }
+      ]
+    },
+    {
+      "id": "basement",
+      "type": "scene",
+      "chapter_id": "room",
+      "visibility": "public",
+      "name": "六只行李箱",
+      "description": "地下室潮，墙角有霉斑。六只行李箱沿墙排开，每只贴着一张纸条：名字，加「暂存」。\n\n箱子里不是衣服，是「会让人记住自己的东西」：\n一只怀表，停在 11 点。\n一副眼镜，镜片有裂纹。\n一本《笔迹鉴定入门》，书页夹着七张便签。\n一把钥匙，刻着「201」。\n一件叠好的外套，口袋里有回程车票，从未使用。\n一叠未寄出的信，每封写到一半。\n\n共同点：每只箱子都有一卷旧打字机色带，颜色从深到浅。\n\n（他们走之前都留下了「让自己被记住」的东西。这是下意识的：让自己变得不好找。）",
+      "transitions": [
+        {
+          "to": "postbox"
+        }
+      ]
+    },
+    {
+      "id": "postbox",
+      "type": "scene",
+      "chapter_id": "room",
+      "visibility": "public",
+      "name": "街角邮筒",
+      "description": "铸铁邮筒，漆掉了一半，投信口有一道被反复摩擦的亮痕。\n\n邮局的人每天清两次。他说过去十一年，每年秋天总有一封信从这台邮筒寄出，收信人写的是「霍尔西公寓，二楼东侧，现住客」。\n\n他记得，因为「那字迹每一年都一样，但我们查不到寄信人」。\n\n邮筒底座内侧有铅笔写的日期，一共六个。最近一个是三天前——埃德加死的那天。\n\n投信口的亮痕高度，与一个成年人站立投信的位置一致。\n\n（三天前有人投过信。可三天前，这栋楼里活着的人只有伊迪丝。她六十八岁，身高只到亮痕下方两英寸。）",
+      "transitions": [
+        {
+          "to": "newspaper_archive"
+        },
+        {
+          "to": "the_seventh"
+        }
+      ]
+    },
+    {
+      "id": "newspaper_archive",
+      "type": "scene",
+      "chapter_id": "room",
+      "visibility": "public",
+      "name": "报社档案",
+      "description": "埃德加生前替《波士顿晚邮报》写书评，他的编辑还记得他。\n\n编辑能提供的：埃德加最后三个月交的稿子，主题从「书评」变成了「笔迹鉴定」，再变成「波士顿西区失踪人口」。\n\n最后一份稿子被退回了，标题是《霍尔西公寓：十一年，六个人》。退稿理由是「无实证，且涉及在世居民」。\n\n稿子里有三段被编辑用红笔划掉：\n「六人失踪，无一人报案。」\n「房东记得名字，不记得脸。」\n「第七封信的收信人，是我。」\n\n编辑说：「他交稿那天很兴奋，说他要拆一封信。三天后他就死了。」\n\n（这篇稿子是全场唯一的「外部视角」：埃德加查到的，玩家现在可以查到更多。）",
+      "transitions": [
+        {
+          "to": "the_seventh"
+        }
+      ]
+    },
+    {
+      "id": "ending_forward",
+      "type": "ending",
+      "chapter_id": "seventh",
+      "visibility": "public",
+      "name": "结局：寄给陌生人",
+      "description": "你们没有拆。你们把信封翻过来，在收信人一栏写了一个地址——一个你们不认识的人，从电话簿上随手翻到的名字。\n\n投进邮筒是晚上十一点零四分。投信口吞下信封时，没有任何声音。\n\n第二天，打字机停了。房间第一次真正安静下来。\n\n伊迪丝在厨房说：「他走了吗？」你们问谁，她说：「楼上那位。」然后给你们倒了茶，放两块糖。\n\n一个月后，你们在报纸上看到一条很小的消息：某街某号，一名男子在家中死亡，死因心脏衰竭，房内留有大量未写完的信。\n\n你们把报纸折好，放进抽屉。之后每年秋天，你们会想起那个名字，但想不起那张脸。\n\n（这个结局把诅咒转移了，你们活着。守秘人应当如实描述，不要加评判——但可以让伊迪丝在结尾多问一句：「要糖吗？」）",
+      "transitions": []
+    },
+    {
+      "id": "ending_none",
+      "type": "ending",
+      "chapter_id": "seventh",
+      "visibility": "public",
+      "name": "结局：橡皮筋",
+      "description": "你们把信放回橡皮筋下面，摆正，像它原来那样。\n\n然后你们下楼，和伊迪丝道别，走出门。街灯还亮着。\n\n第二天你们照常上班，第三天也是。第七天，你们发现自己不再想起这件事。不是忘了，是「想不起来要想起」。\n\n三个月后，霍尔西公寓二楼东侧搬进了一位新房客。是个年轻人，学画的，房租便宜得让他不敢相信。\n\n他搬进去的第一天，在抽屉里找到一叠用橡皮筋捆好的信。六封。下面压着第七封。\n\n（这个结局什么也没解决，但什么也没恶化。它是「不作为」的代价：你们活着，另一个人将替你们走进那间房。）",
+      "transitions": []
+    }
+  ],
+  "objectives": [
+    {
+      "id": "what_killed_edgar",
+      "name": "查明埃德加真正的死因",
+      "visibility": "public",
+      "node_ids": [
+        "the_six",
+        "edgar_coroner",
+        "newspaper_archive"
+      ]
+    },
+    {
+      "id": "who_is_edith",
+      "name": "弄清伊迪丝在这栋楼里的位置",
+      "visibility": "public",
+      "node_ids": [
+        "the_landlady",
+        "landlady_kitchen",
+        "the_wallpaper"
+      ]
+    },
+    {
+      "id": "what_is_seventh",
+      "name": "弄清第七封信是什么",
+      "visibility": "public",
+      "node_ids": [
+        "the_typewriter",
+        "the_wallpaper",
+        "the_seventh"
+      ]
+    },
+    {
+      "id": "decide_fate",
+      "name": "决定这封信的去处",
+      "visibility": "public",
+      "node_ids": [
+        "the_seventh"
+      ]
+    }
+  ],
+  "milestones": [
+    {
+      "id": "read_six",
+      "name": "读完六封信的六种选择",
+      "visibility": "public",
+      "node_ids": [
+        "the_six"
+      ]
+    },
+    {
+      "id": "found_first",
+      "name": "发现 1893 年的第一位收信人",
+      "visibility": "public",
+      "node_ids": [
+        "the_wallpaper"
+      ]
+    },
+    {
+      "id": "saw_it_type",
+      "name": "看见打字机自己写下去",
+      "visibility": "public",
+      "node_ids": [
+        "the_typewriter"
+      ]
+    },
+    {
+      "id": "held_seventh",
+      "name": "手上拿着第七封",
+      "visibility": "public",
+      "node_ids": [
+        "the_seventh"
+      ]
+    }
+  ],
+  "world_seed": {
+    "entities": [
+      {
+        "entity_id": "location:halsey_house",
+        "kind": "location"
+      },
+      {
+        "entity_id": "location:room_201",
+        "kind": "location"
+      },
+      {
+        "entity_id": "npc:edith_halsey",
+        "kind": "npc"
+      },
+      {
+        "entity_id": "location:basement",
+        "kind": "location"
+      },
+      {
+        "entity_id": "location:postbox",
+        "kind": "location"
+      },
+      {
+        "entity_id": "npc:edith",
+        "kind": "npc"
+      },
+      {
+        "entity_id": "item:typewriter",
+        "kind": "item"
+      },
+      {
+        "entity_id": "item:tenancy",
+        "kind": "item"
+      }
+    ],
+    "relations": [
+      {
+        "relation_id": "house-to-room",
+        "kind": "connects",
+        "from_ref": "location:halsey_house",
+        "to_ref": "location:room_201"
+      }
+    ],
+    "facts": [
+      {
+        "key": "public:letters.six",
+        "value": "六封信落款不同、笔迹不同，年份相隔两年或三年，内容一致：别拆第七封",
+        "visibility": "public"
+      },
+      {
+        "key": "gm:typewriter.rule",
+        "value": "打字机写的不是预言，是记录：它写下的每一句都会立刻成真，因为它只写已经发生的事。所以它「越写越准」。",
+        "visibility": "gm"
+      },
+      {
+        "key": "gm:edith.role",
+        "value": "伊迪丝是 1893 年的第一位收信人，也是唯一拆过信又活下来的人。她没有被取代，而是变成了「递信的人」——她把信交给下一个租客，以此换取自己不被写进信里。",
+        "visibility": "gm"
+      },
+      {
+        "key": "gm:edith.first",
+        "value": "伊迪丝·霍尔西是 1893 年第一位收信人「伊·霍」，她拆了信并活下来，代价是维持这栋楼；她六十八岁，看起来像五十岁。",
+        "visibility": "gm"
+      },
+      {
+        "key": "gm:cycle.real",
+        "value": "周期不是十一年，是「住客住不下去的时候」；墙上的十一年间隔是预刻的假象。",
+        "visibility": "gm"
+      },
+      {
+        "key": "gm:six.choices",
+        "value": "六位租客试过六种办法（放回、烧掉、转寄、不拆、拆了继续写），没有一种成功。",
+        "visibility": "gm"
+      },
+      {
+        "key": "gm:edgar.died",
+        "value": "埃德加拆了信并按信中内容持续打字三天，死于脱水与衰竭；房内水杯是满的。",
+        "visibility": "gm"
+      }
+    ],
+    "processes": []
+  }
+}

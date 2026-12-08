@@ -1,0 +1,17 @@
+{
+  "id": "basement",
+  "name": "地下室",
+  "world_id": "halsey_house",
+  "connected_to": [
+    "kitchen",
+    "stairwell"
+  ],
+  "content": "六只行李箱沿墙排开，贴着名字和「暂存」。每只都有一卷旧色带，颜色从深到浅。",
+  "keywords": [
+    "地下室",
+    "行李箱",
+    "色带",
+    "寄存"
+  ],
+  "tier": "background"
+}

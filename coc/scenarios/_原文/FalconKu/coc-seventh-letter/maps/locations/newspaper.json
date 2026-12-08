@@ -1,0 +1,17 @@
+{
+  "id": "newspaper",
+  "name": "报社",
+  "world_id": "halsey_house",
+  "connected_to": [
+    "postbox",
+    "coroner"
+  ],
+  "content": "编辑记得埃德加改行查失踪人口。退稿《霍尔西公寓：十一年，六个人》有三段被红笔划掉。",
+  "keywords": [
+    "报社",
+    "退稿",
+    "编辑",
+    "档案"
+  ],
+  "tier": "background"
+}

@@ -1,0 +1,13 @@
+---
+type: session
+session_number: 2
+chapter: "[[Chapter 1 - The Ashford Case]]"
+campaign: "The Ashford Case"
+play_date: "2024-02-03"
+status: reviewed
+documents:
+  plan: null
+  play_notes: "[[Session 02 - The Docks at Night - Play Notes]]"
+  wrap_up: "[[Chapter_01_Session_02_Wrap_Up]]"
+tags: []
+---

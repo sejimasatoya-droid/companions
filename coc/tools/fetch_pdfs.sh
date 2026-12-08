@@ -15,3 +15,17 @@ get "https://product.kadokawa.co.jp/cthulhu/play/media-download/2361/655168191c4
 # KP が読むためのテキスト版
 for f in *.pdf; do t="${f%.pdf}.txt"; [ -s "$t" ] || pdftotext -layout "$f" "$t" 2>/dev/null; done
 ls -1
+
+# 世界各国の無料シナリオ（urls_world.tsv）
+if [ "${1:-}" = "--world" ]; then
+  T="$(cd ../.. && pwd)/coc/tools/urls_world.tsv"
+  while IFS=$'\t' read -r lang name url; do
+    case "$lang" in ''|\#*) continue;; esac
+    mkdir -p "世界/$lang"
+    f="世界/$lang/$name"
+    if [ -s "$f" ]; then echo "あり: $f"; continue; fi
+    if curl -sfL -m 300 "$url" -o "$f" && head -c4 "$f" | grep -q '%PDF'; then echo "取得: $f"
+    else echo "失敗: $f"; rm -f "$f"; fi
+  done < "$T"
+  for f in 世界/*/*.pdf; do t="${f%.pdf}.txt"; [ -s "$t" ] || pdftotext -layout "$f" "$t" 2>/dev/null; done
+fi

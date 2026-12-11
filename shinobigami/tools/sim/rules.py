@@ -28,7 +28,10 @@ class Rules:
     yurashi_secret: bool = True
     # 奥義開発（強み・弱み）を使うか。False なら強み・弱みを外す
     ougi_dev: bool = True
-    round_cap: int = 30
+    # クライマックスのラウンド上限と「疑似極地」（瀬島の決めたこと：10 ラウンドまで、11 ラウンド目から
+    # ラウンドの終わりに残っている全員が【生命力】1点を失う。分野は接近戦ダメージと同じくランダム）。0 なら使わない
+    kyokuchi_from: int = 11
+    round_cap: int = 40       # 安全のための上限（ここまで来たら勝者なし）
 
     def with_(self, **kw):
         return replace(self, **kw)

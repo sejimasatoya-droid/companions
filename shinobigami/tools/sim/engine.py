@@ -1104,6 +1104,11 @@ class Battle:
 
     def end_round(self):
         self.phase = "end"
+        if self.rules.kyokuchi_from and self.round >= self.rules.kyokuchi_from:
+            for f in self.f:
+                if f.active:
+                    self.pending.append(Dmg(f, f, pts=[("rnd", "melee")], cause="疑似極地"))
+            self.apply_pending()
         for f in self.f:
             if not f.active:
                 continue

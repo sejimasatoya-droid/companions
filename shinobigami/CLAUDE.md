@@ -17,6 +17,7 @@ python shinobigami/tools/shinobi.py 引く 鳳凰          # 忍法・奥義・�
 python shinobigami/tools/shinobi.py 引く 逆凪 --全文
 python shinobigami/tools/shinobi.py 判定 刀術 --pc 瀬島 [--修正 -1] [--ファンブル値 3]
 python shinobigami/tools/shinobi.py 判定 刀術 --修得 骨法術,火術 --得意 体術   # 相手役の判定
+python shinobigami/tools/shinobi.py 判定 刀術 --pc 瀬島 --失った 器術,妖術   # 失った分野の修得特技は元にしない（全部失ったらスペシャルのみ）
 python shinobigami/tools/shinobi.py 表 変調表 --振る   # 表は「表」だけで一覧
 python shinobigami/tools/shinobi.py ランダム特技 [分野]
 python shinobigami/tools/shinobi.py 振る 1d6 2d6

@@ -61,8 +61,24 @@ def distance(table, frm, to, tokui):
     return cost + abs(r1 - r2)
 
 
-def target(table, skill, learned, tokui):
+def field_of(table, skill):
+    return next((b for b, names in table.items() if skill in names), None)
+
+
+def drop_lost(table, learned, lost):
+    """失った分野の特技は、判定の元にできない（裁定メモ・瀬島への質問 Q77 は確認中）。"""
+    lost = {b for b in re.split(r"[,、，\s]+", lost or "") if b}
+    bad = lost - set(BUNYA)
+    if bad:
+        sys.exit(f"--失った は {BUNYA} から。読めない：{bad}")
+    return [s for s in learned if field_of(table, s) not in lost], lost
+
+
+def target(table, skill, learned, tokui, lost=""):
+    learned, lost_set = drop_lost(table, learned, lost)
     if not learned:
+        if lost_set:
+            return 12, "なし（修得特技の分野をすべて失った。スペシャルのみ）", "—"
         sys.exit("修得している特技がありません（--修得 か --pc）。")
     scored = sorted((distance(table, s, skill, tokui), s) for s in learned)
     dist, via = scored[0]
@@ -156,14 +172,14 @@ def cmd_skills(a, data):
 
 def cmd_target(a, data):
     learned, tokui = skill_args(a)
-    t, via, dist = target(data["特技表"], a.特技, learned, tokui)
+    t, via, dist = target(data["特技表"], a.特技, learned, tokui, a.失った)
     print(f"《{a.特技.strip('《》')}》 目標値 {t}（《{via}》から距離 {dist}、得意分野 {tokui or 'なし'}）")
     return t
 
 
 def cmd_check(a, data):
     learned, tokui = skill_args(a)
-    t, via, dist = target(data["特技表"], a.特技, learned, tokui)
+    t, via, dist = target(data["特技表"], a.特技, learned, tokui, a.失った)
     roll = d(2)
     s = sum(roll) + a.修正
     raw = sum(roll)
@@ -213,6 +229,7 @@ def main():
         s = sub.add_parser(name); s.add_argument("特技")
         s.add_argument("--修得", default=""); s.add_argument("--得意", default=""); s.add_argument("--pc", default="")
         s.add_argument("--修正", type=int, default=0); s.add_argument("--ファンブル値", type=int, default=2)
+        s.add_argument("--失った", default="", help="失った分野（例：器術,妖術）。その分野の修得特技を元にしない")
         s.set_defaults(f=f)
     s = sub.add_parser("ランダム特技"); s.add_argument("分野", nargs="?"); s.set_defaults(f=cmd_random_skill)
     s = sub.add_parser("振る"); s.add_argument("式", nargs="+"); s.set_defaults(f=cmd_roll)

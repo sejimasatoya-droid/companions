@@ -204,7 +204,7 @@ def exp_hyp(out, n):
 
 # ---------------------------------------------------------------------------
 def exp_rules(out, n):
-    keys = MAIN
+    keys = CG_MAIN + ["F'5"]     # 中忍頭（不死身を見るため F'5 も入れる）
     base, _ = round_robin(keys, BASE, n=n)
     switches = [
         ("ダメージの適用＝ラウンドの終わり", DEFAULT.with_(damage_timing="round")),
@@ -220,6 +220,8 @@ def exp_rules(out, n):
         ("奥義開発なし", DEFAULT.with_(ougi_dev=False)),
         ("疑似極地なし（上限40ラウンド）", DEFAULT.with_(kyokuchi_from=0)),
         ("旧既定：ラウンド終わり適用＋汎用3種", DEFAULT.with_(damage_timing="round", generic_free="all3")),
+        ("逆凪は一人なら直ちに（同時のときだけ遅らせる）", DEFAULT.with_(gyaku_after_group=False)),
+        ("不死身で0から戻れば脱落しない", DEFAULT.with_(fujimi_at_zero=True)),
     ]
     head = "| スイッチ | " + " | ".join(keys) + " | 平均ラウンド |\n|---" * 1 + "|---" * (len(keys) + 1) + "|"
     lines = ["| スイッチ | " + " | ".join(keys) + " | 平均ラウンド |", "|---" * (len(keys) + 2) + "|"]

@@ -125,12 +125,34 @@ class TestFumble(unittest.TestCase):
         a.plot = 4
         r = b.check(a, "刀術")
         self.assertTrue(r["fumble"])
+        # 一人でも、逆凪は組の処理が済んでから（瀬島の決めたこと）。その間の判定は振れる
+        self.assertFalse(a.gyaku)
+        self.assertTrue(a.gyaku_pending)
+        b.apply_pending()
         self.assertTrue(a.gyaku)
         # 逆凪中の判定は自動失敗
         self.assertFalse(b.check(a, "刀術")["ok"])
         # 新しいラウンドで解ける
         b.start_round()
         self.assertFalse(a.gyaku)
+
+    def test_gyaku_immediate_switch(self):
+        b = battle(dice=[1, 2], rules=DEFAULT.with_(gyaku_after_group=False))
+        a = b.f[0]
+        a.items = []
+        b.phase = "attack"
+        a.plot = 4
+        b.check(a, "刀術")
+        self.assertTrue(a.gyaku)
+
+    def test_fujimi_at_zero_is_out(self):
+        for at_zero, alive in ((False, False), (True, True)):
+            b = battle(("F'", "A", "C"), rules=DEFAULT.with_(fujimi_at_zero=at_zero))
+            f = b.f[0]
+            f.col = [False] * 6
+            f.extra = 0
+            b.ko_check()
+            self.assertEqual(f.active, alive)
 
     def test_plot1_no_fumble(self):
         b = battle(dice=[1, 1])

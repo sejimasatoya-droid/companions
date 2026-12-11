@@ -28,6 +28,7 @@ from .run import run_jobs
 TRAIN = ["A", "B", "C", "E", "G"]
 HOLD = ["D", "F", "H", "F'", "K", "S"]
 POP = ["標準", "乱数", "素直", "混合", "弱い方", "強い方", "脅威", "奥義温存", "奥義すぐ"]
+NOGANG = ["標準", "乱数", "素直", "混合", "近い方", "奥義温存", "奥義すぐ"]   # 首位や弱った者を決まって狙わない相手
 
 
 class PopPicker:
@@ -250,7 +251,8 @@ def main():
     std_pop = make_pop(["標準"])
     if a.何 == "共通":
         theta, hist = es(BASE, TRAIN, TRAIN, pop, gens=a.世代, n_eval=a.評価)
-        holds = [("見ていないビルド（D・F・H・F'・K・S どうし）", HOLD, HOLD, pop),
+        holds = [("相手が結託しない集団（学習したビルド）", TRAIN, TRAIN, make_pop(NOGANG)),
+                 ("見ていないビルド（D・F・H・F'・K・S どうし）", HOLD, HOLD, pop),
                  ("見ていないビルド・相手は全員 標準", HOLD, HOLD, std_pop),
                  ("全ビルド・相手は全員 標準", MAIN, MAIN, std_pop)]
         report("共通", theta, TRAIN, TRAIN, pop, out, holds=holds)
@@ -263,7 +265,7 @@ def main():
             opps = [x for x in MAIN if x != k]
             start = (uni or BASE).with_(name="学習")
             theta, hist = es(start, [k], opps, pop, gens=a.世代, n_eval=a.評価, seed=sum(map(ord, k)) % 1000)
-            holds = [("相手は全員 標準", [k], opps, std_pop)]
+            holds = [("相手は全員 標準", [k], opps, std_pop), ("相手が結託しない集団", [k], opps, make_pop(NOGANG))]
             if uni is not None:
                 holds.append(("相手は全員 共通の学習", [k], opps, PopPicker([uni.with_(name="共通")])))
             report(f"ビルド別_{k}", theta, [k], opps, pop, out, holds=holds)

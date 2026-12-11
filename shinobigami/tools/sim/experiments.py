@@ -218,6 +218,8 @@ def exp_rules(out, n):
         ("最後の一撃あり", DEFAULT.with_(last_strike=True)),
         ("揺らしの条件なし", DEFAULT.with_(yurashi_secret=False)),
         ("奥義開発なし", DEFAULT.with_(ougi_dev=False)),
+        ("疑似極地なし（上限40ラウンド）", DEFAULT.with_(kyokuchi_from=0)),
+        ("旧既定：ラウンド終わり適用＋汎用3種", DEFAULT.with_(damage_timing="round", generic_free="all3")),
     ]
     head = "| スイッチ | " + " | ".join(keys) + " | 平均ラウンド |\n|---" * 1 + "|---" * (len(keys) + 1) + "|"
     lines = ["| スイッチ | " + " | ".join(keys) + " | 平均ラウンド |", "|---" * (len(keys) + 2) + "|"]
@@ -271,14 +273,41 @@ def exp_dev(out, n):
         encoding="utf-8")
 
 
+# ---------------------------------------------------------------------------
+KINDS = ["クリティカルヒット", "範囲攻撃", "絶対防御", "不死身", "完全成功", "判定妨害"]
+
+
+def exp_ougi(out, n):
+    """どのビルドにどの奥義が合うか（場合による、を表にする）。"""
+    B = BUILDS
+    parts = []
+    for label, rules, opp in [("情報なしで始まる・相手は標準", DEFAULT, None),
+                              ("全員が奥義の情報を持って始まる・相手は標準", DEFAULT.with_(known_at_start=1.0), None),
+                              ("情報なしで始まる・相手は乱数", DEFAULT, PRESETS["乱数"])]:
+        lines = ["| ビルド | " + " | ".join(KINDS) + " |", "|---" * (len(KINDS) + 1) + "|"]
+        for k in MAIN:
+            b = B[k]
+            cells = []
+            for kind in KINDS:
+                s_, w_ = DEV[kind]
+                bb = b.with_(key=f"{k}<{kind}>", ougi=O(kind, b.ougi.skill, s_, w_))
+                a = gaunt(bb, n=n, rules=rules, opp_policy=opp)
+                p, lo, hi = a.rate()
+                cells.append(f"{p:.1%}" + ("（元）" if kind == b.ougi.kind else ""))
+            lines.append(f"| {k} | " + " | ".join(cells) + " |")
+            print(lines[-1], flush=True)
+        parts.append(f"### {label}\n\n" + "\n".join(lines))
+    Path(out, "奥義の種類.md").write_text(f"各セルの 95% 区間は ±{1.96 * (0.3 * 0.7 / (n * 21)) ** 0.5:.1%} くらい。\n\n" + "\n\n".join(parts), encoding="utf-8")
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("何", choices=["本番", "仮説", "ルール", "奥義開発"])
+    ap.add_argument("何", choices=["本番", "仮説", "ルール", "奥義開発", "奥義の種類"])
     ap.add_argument("--出力", required=True)
     ap.add_argument("--回数", type=int, default=1000)
     a = ap.parse_args()
     Path(a.出力).mkdir(parents=True, exist_ok=True)
-    {"本番": exp_main, "仮説": exp_hyp, "ルール": exp_rules, "奥義開発": exp_dev}[a.何](a.出力, a.回数)
+    {"本番": exp_main, "仮説": exp_hyp, "ルール": exp_rules, "奥義開発": exp_dev, "奥義の種類": exp_ougi}[a.何](a.出力, a.回数)
 
 
 if __name__ == "__main__":

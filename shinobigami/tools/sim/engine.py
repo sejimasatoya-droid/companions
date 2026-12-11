@@ -376,7 +376,10 @@ class Battle:
         u.st["ougi_used"] += 1
         broken = False
         if u.known_by:
-            pool = harmed if self.rules.breaker == "targets" else [o for o in u.opponents()]
+            if harmed is None or self.rules.breaker == "all":
+                pool = u.opponents()
+            else:
+                pool = harmed
             for o in pool:
                 if broken or not o.active or o.i not in u.known_by:
                     continue
@@ -401,7 +404,7 @@ class Battle:
         if og.kind != "不死身" or not f.ougi_ok():
             return False
         n = f.ougi_uses
-        if self.use_ougi(f, harmed=[], value=2.0):
+        if self.use_ougi(f, harmed=None, value=2.0):
             amt = (5 - (n + 1)) if og.has("定め") else (self.d6() - (n + 1))
             if og.has("回復低下"):
                 amt -= 2
@@ -450,7 +453,7 @@ class Battle:
         if (og.kind == "絶対防御" and t.ougi_ok() and not d.no_zettai
                 and (len(pts) >= t.pol.zd_min or lethal)):
             allowed = [p for p in pts if not og.zeijaku or p[1] == og.zeijaku]
-            if allowed and self.use_ougi(t, harmed=[d.src], value=len(pts)):
+            if allowed and self.use_ougi(t, harmed=None, value=len(pts)):
                 cap = 4 + (1 if og.has("張り") else 0) - (1 if og.has("防御低下") else 0)
                 allowed.sort(key=lambda p: p[0] != "rnd")
                 red = allowed[:cap]
@@ -647,12 +650,9 @@ class Battle:
         og = f.ougi
         val = kill = 0.0
         p_ok = 1.0
-        for t in targets:
-            if f.i in t.known_by and t.pol.break_min <= 4:
-                pass
         # 奥義破りの見込み
         if f.known_by:
-            pool = targets if self.rules.breaker == "targets" else f.opponents()
+            pool = f.opponents() if self.rules.breaker == "all" else targets
             mod = self.rules.break_mod - (2 if og.has("くらまし") else 0) - (1 if f.has("沈黙") else 0)
             for o in pool:
                 if o.i in f.known_by and not o.gyaku:

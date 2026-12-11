@@ -1,0 +1,39 @@
+"""はっきりしないルールのスイッチ。既定値は 2026-12-11 時点の ルール/戦闘.md・裁定メモ.md の読み。"""
+from dataclasses import dataclass, replace, asdict
+
+
+@dataclass(frozen=True)
+class Rules:
+    # ダメージ・逆凪・変調を適用する時期。
+    #  "plot"：同じプロット値の全員の処理が済んだら（基本p67 本文「そのプロット値のキャラクター全員の…後に」）
+    #  "round"：ラウンドの全員の処理が済んだら（シミュレーション仮説 0 章の読み）
+    damage_timing: str = "plot"
+    # 戦闘中のファンブル値。False：プロット値そのもの（1 ならファンブルなし：基本p54〜55）。True：最低 2
+    fumble_min2: bool = False
+    # 汎用の攻撃。"melee"：【接近戦攻撃】だけ全員が無料で持つ（基本p36）。"all3"：三種とも無料（キャラ帳の書き方）
+    generic_free: str = "melee"
+    # 奥義破りを試みる者。"harmed"：内容を知っていて、その奥義で損をする者全員。"targets"：攻撃の奥義の目標だけ
+    breaker: str = "harmed"
+    break_mod: int = 0
+    # クライマックスの始めに、相手が自分の【奥義】の【情報】を持っている確率（メインフェイズで取られている）
+    known_at_start: float = 0.0
+    # 肉迫修正（追加ルール）：同じプロット値の相手への攻撃は回避 -1
+    nikuhaku: bool = False
+    # 【呪い】で【頑健】【忍鎌】を失ったとき、追加の【生命力】のスロットも消えるか
+    curse_removes_slots: bool = False
+    # 死亡を選んで「最後の一撃」を撃つか（基本p70。選ぶのは倒された側のプレイヤー）
+    last_strike: bool = False
+    # 【揺らし】の条件（相手の【秘密】を知っている）を満たすか
+    yurashi_secret: bool = True
+    # 奥義開発（強み・弱み）を使うか。False なら強み・弱みを外す
+    ougi_dev: bool = True
+    round_cap: int = 30
+
+    def with_(self, **kw):
+        return replace(self, **kw)
+
+    def as_dict(self):
+        return asdict(self)
+
+
+DEFAULT = Rules()

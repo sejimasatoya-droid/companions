@@ -70,6 +70,8 @@ class Fighter:
                 g += 1
             elif n == "忍鎌":
                 self.slot_src.append((n, 1))
+        if "日々の訓練" in build.merits:
+            self.slot_src.append(("日々の訓練", 1))
         self.extra_max = sum(v for _, v in self.slot_src)
         self.col = [True] * 6
         self.extra = self.extra_max
@@ -143,6 +145,28 @@ class Fighter:
         if self.bt.phase != "attack":
             return 2
         return max(2, self.plot) if self.rules.fumble_min2 else self.plot
+
+    def merit(self, m):
+        return m in self.b.merits
+
+    def cap(self):
+        """そのラウンドに使える忍法のコストの上限（プロット値＋長所）。"""
+        c = self.plot
+        if self.b.merits:
+            if "風紀委員会" in self.b.merits and getattr(self.bt, "round", 2) == 1:
+                c += 2
+            if "多尾" in self.b.merits:
+                c += self.extra
+        return c
+
+    def guard_mod(self, a, f):
+        """目標としての回避の修正（長所）。a：攻撃忍法、f：攻撃する側。"""
+        if not self.b.merits and not f.b.merits:
+            return 0
+        m = 1 if ("護体:" + a.dtype) in self.b.merits else 0
+        if a.dtype == "mass" and "門下" in f.b.merits:
+            m -= 1
+        return m
 
     def gmod(self):
         return (1 if self.eq("戦場の極意") else 0) - (1 if self.minus1 else 0)
@@ -490,7 +514,7 @@ class Battle:
         if not f.active or not f.has("吸精") or "吸精" in f.used:
             return
         n = f.np["吸精"]
-        if f.cost_used + n.cost > f.plot and not f.ls_mode:
+        if f.cost_used + n.cost > f.cap() and not f.ls_mode:
             return
         f.used.add("吸精")
         f.cost_used += n.cost
@@ -590,6 +614,9 @@ class Battle:
             for combo in itertools.product([0, 1], repeat=len(sup_p)):
                 pc = 1.0
                 ev_mod = a.evade_mod + t.gmod() - (1 if f.eq("狭霧") else 0)
+                ev_mod += t.guard_mod(a, f)
+                if a.dtype != "mass" and t.merit("防御訓練") and t is not f:
+                    ev_mod += 2      # 受け（読みでは +2 だけ見る。軽減は数えない）
                 if self.rules.nikuhaku and fp == tp and t is not f:
                     ev_mod -= 1
                 dmg_up = 0
@@ -716,7 +743,7 @@ class Battle:
 
     def choose_plan(self, f, extra=False, last=False):
         pol = f.pol
-        budget = 99 if last else f.plot - f.cost_used
+        budget = 99 if last else f.cap() - f.cost_used
         sups = self.prehit_supports(f) if not last else [n for n in ("陽炎", "痛打", "凶手") if f.has(n)]
         atks = [n for n, x in f.np.items() if x.kind == "atk" and f.has(n) and (last or n not in f.used)
                 and not (extra and n == "土竜吼")]
@@ -886,10 +913,26 @@ class Battle:
             em = ev_mod + (-1 if (self.rules.nikuhaku and t.plot == f.plot and t is not f) else 0)
             need = hit["total"] if "hicchu" in a.tags else 0
             dval = base + 1
+            uke = False
             if t.active and not (t is f):
+                em += t.guard_mod(a, f)
+                if a.dtype != "mass" and t.merit("防御訓練") and not t.gyaku:
+                    # 受け：回避+2、成功しても1点軽減のダメージ。期待ダメージが小さくなるときだけ宣言する
+                    tfv = t.fv()
+                    p0 = p_evade(t.tn(evade_skill), em + t.gmod(), tfv, need)
+                    p2 = p_evade(t.tn(evade_skill), em + 2 + t.gmod(), tfv, need)
+                    extra_pts = (1 if (f.eq("後の先") and t.plot > f.plot) else 0) + (1 if (f.juka or f.mezame) else 0)
+                    dd = base + extra_pts
+                    if p2 > p0 * dd:
+                        uke = True
+                        em += 2
                 er = self.check(t, evade_skill, em, purpose="evade", interest=[f], value=dval, need=need)
                 if er["ok"]:
-                    continue
+                    if not uke:
+                        continue
+                    t.st["uke"] = t.st.get("uke", 0) + 1
+                else:
+                    uke = False
             elif t is f:
                 er = self.check(t, evade_skill, em, purpose="evade", value=dval, need=need)
                 if er["ok"]:
@@ -912,6 +955,11 @@ class Battle:
                 d.pts += [("chs", "ranged")] * len(t.status)
             if "suzume" in a.tags and hit["special"]:
                 d.pts += [("chs", "ranged")] * 2
+            if uke:
+                if d.pts:
+                    d.pts.pop(0)
+                if not d.pts:
+                    continue
             self.pending.append(d)
         if any_success and "mogura" in a.tags and single:
             self.pending_moves.append((f, T[0].plot))

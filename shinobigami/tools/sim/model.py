@@ -143,6 +143,7 @@ class Build:
     shadow_pair: tuple = (2, 5)      # 【影分身】で置く2つ
     max_plot: int = 6                # 動かし方の上限（B' はプロット3まで）
     note: str = ""
+    merits: tuple = ()               # 戦闘に効く長所：日々の訓練・防御訓練・多尾・風紀委員会・門下・護体:melee など
 
     def with_(self, **kw):
         return replace(self, **kw)
@@ -246,3 +247,45 @@ def swap_ninpo(b, old, new, key=None, label=None, **kw):
         ns[i] = new
     return b.with_(key=key or f"{b.key}[{old}→{new}]", label=label or f"{b.label}（{old}→{new}）",
                    ninpo=tuple(ns), **kw)
+
+
+# ---------------------------------------------------------------------------
+# 中忍頭（忍法5・特技6・奥義1、功績点5点）。中忍のビルドに5つ目の忍法と、
+# 功績点5点ぶんの長所・忍具（忍具は2点で1つ）を足したもの。キーは「A5」のように 5 を付ける。
+# 長所は鞍馬神流なら防御訓練が2点（下位流派の半額）。凶尾の多尾、御斎の風紀委員会は流派の長所。
+CG_PLAN = {
+    #  key: (5つ目の忍法, 長所, 足す忍具, 痛打などの指定特技)
+    "A": ("頑健", ("防御訓練",), ("神通丸",), {}),
+    "B": ("頑健", ("防御訓練",), ("神通丸",), {}),
+    "C": ("頑健", ("日々の訓練",), (), {}),
+    "D": ("鎌鼬", ("日々の訓練",), (), {}),
+    "E": ("頑健", ("日々の訓練",), (), {}),
+    "F": ("頑健", ("多尾",), ("兵糧丸",), {}),
+    "G": ("頑健", ("日々の訓練",), (), {}),
+    "H": ("頑健", ("風紀委員会",), ("兵糧丸",), {}),
+    "F'": ("頑健", ("日々の訓練",), (), {}),
+    "S": ("頑健", ("日々の訓練",), (), {}),
+    "Z": ("痛打", ("日々の訓練",), (), {"痛打": "縄術"}),
+    "K": ("頑健", ("防御訓練",), ("神通丸",), {}),
+}
+
+
+def cg(key, fifth=None, merits=None, items=None, new_key=None, label=None):
+    """中忍のビルド key から中忍頭のビルドを作る。引数で一要素だけ変えられる。"""
+    b = BUILDS[key]
+    f0, m0, i0, sk = CG_PLAN[key]
+    fifth = f0 if fifth is None else fifth
+    merits = m0 if merits is None else merits
+    items = i0 if items is None else items
+    ss = dict(b.sup_skill)
+    ss.update(sk)
+    ninpo = b.ninpo + ((fifth,) if fifth else ())
+    lab = label or (b.label + "／中忍頭")
+    return b.with_(key=new_key or (key + "5"), label=lab, ninpo=ninpo, merits=tuple(merits),
+                   items=b.items + tuple(items), sup_skill=ss)
+
+
+CG_BUILDS = {k + "5": cg(k) for k in CG_PLAN}
+CG_MAIN = [k + "5" for k in MAIN]
+CG_EXTRA = [k + "5" for k in ("F'", "S", "Z", "K")]
+BUILDS.update(CG_BUILDS)

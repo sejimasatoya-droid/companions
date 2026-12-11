@@ -165,6 +165,44 @@ class TestFumble(unittest.TestCase):
         self.assertFalse(a.gyaku)
 
 
+class TestMerits(unittest.TestCase):
+    def test_hibi_adds_slot(self):
+        b = battle(("C5", "A", "F"))
+        self.assertEqual(b.f[0].max_hp, 6 + 2 + 1 + 1)   # 頑健2つ（2+1）＋日々の訓練1
+
+    def test_kazari_cost(self):
+        b = battle(("H5", "A", "F"))
+        h = b.f[0]
+        h.plot = 1
+        b.round = 1
+        self.assertEqual(h.cap(), 3)
+        b.round = 2
+        self.assertEqual(h.cap(), 1)
+
+    def test_tao_cost(self):
+        b = battle(("F5", "A", "C"))
+        f = b.f[0]
+        f.plot = 2
+        self.assertEqual(f.cap(), 2 + f.extra)
+        f.extra = 0
+        self.assertEqual(f.cap(), 2)
+
+    def test_uke(self):
+        # 1点の攻撃（鎌鼬）には受けを宣言し、成功すれば無傷。2点（爆破）では普通に避ける方が得なので宣言しない
+        b = battle(("C", "A5", "F"))
+        c, a = b.f[0], b.f[1]
+        b.phase = "attack"
+        c.plot = a.plot = 3
+        b.rng = Dice([5, 4, 5, 4])
+        b.execute(c, dict(atk="鎌鼬", sups=[], targets=[a]))
+        self.assertEqual(b.pending, [])
+        self.assertEqual(a.st.get("uke"), 1)
+        c.used.clear()
+        b.rng = Dice([5, 4, 5, 4])
+        b.execute(c, dict(atk="爆破", sups=[], targets=[a]))
+        self.assertEqual(a.st.get("uke"), 1)
+
+
 class TestRun(unittest.TestCase):
     def test_runs(self):
         rng = random.Random(3)

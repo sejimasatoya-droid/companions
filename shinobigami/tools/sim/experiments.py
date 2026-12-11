@@ -14,7 +14,7 @@ from collections import Counter
 from pathlib import Path
 
 from .core import wilson
-from .model import BUILDS, MAIN, O, swap_ninpo, DEV
+from .model import BUILDS, MAIN, O, swap_ninpo, DEV, CG_MAIN, CG_EXTRA, CG_PLAN, cg
 from .policy import PRESETS, BASE
 from .rules import DEFAULT
 from .run import round_robin, gauntlet, table, fmt_rows
@@ -277,37 +277,105 @@ def exp_dev(out, n):
 KINDS = ["クリティカルヒット", "範囲攻撃", "絶対防御", "不死身", "完全成功", "判定妨害"]
 
 
-def exp_ougi(out, n):
+def exp_ougi(out, n, keys=None, field=None, fname="奥義の種類.md"):
     """どのビルドにどの奥義が合うか（場合による、を表にする）。"""
     B = BUILDS
+    keys = keys or MAIN
+    field = field or FIELD
     parts = []
     for label, rules, opp in [("情報なしで始まる・相手は標準", DEFAULT, None),
                               ("全員が奥義の情報を持って始まる・相手は標準", DEFAULT.with_(known_at_start=1.0), None),
                               ("情報なしで始まる・相手は乱数", DEFAULT, PRESETS["乱数"])]:
         lines = ["| ビルド | " + " | ".join(KINDS) + " |", "|---" * (len(KINDS) + 1) + "|"]
-        for k in MAIN:
+        for k in keys:
             b = B[k]
             cells = []
             for kind in KINDS:
                 s_, w_ = DEV[kind]
                 bb = b.with_(key=f"{k}<{kind}>", ougi=O(kind, b.ougi.skill, s_, w_))
-                a = gaunt(bb, n=n, rules=rules, opp_policy=opp)
+                a = gaunt(bb, n=n, rules=rules, opp_policy=opp, field=field)
                 p, lo, hi = a.rate()
                 cells.append(f"{p:.1%}" + ("（元）" if kind == b.ougi.kind else ""))
             lines.append(f"| {k} | " + " | ".join(cells) + " |")
             print(lines[-1], flush=True)
         parts.append(f"### {label}\n\n" + "\n".join(lines))
-    Path(out, "奥義の種類.md").write_text(f"各セルの 95% 区間は ±{1.96 * (0.3 * 0.7 / (n * 21)) ** 0.5:.1%} くらい。\n\n" + "\n\n".join(parts), encoding="utf-8")
+    Path(out, fname).write_text(f"各セルの 95% 区間は ±{1.96 * (0.3 * 0.7 / (n * 21)) ** 0.5:.1%} くらい。\n\n" + "\n\n".join(parts), encoding="utf-8")
+
+
+# ---------------------------------------------------------------------------
+# 中忍頭（忍法5・長所・功績点5点）
+def exp_cg_main(out, n):
+    keys = CG_MAIN + CG_EXTRA
+    parts = []
+    for pn in ["標準", "乱数", "素直", "混合"]:
+        t0 = time.time()
+        total, pair = round_robin(keys, PRESETS[pn], n=n)
+        parts.append(f"### 方針：{pn}（全員が同じ方針）\n\n" + fmt_rows(table(total)))
+        print(pn, time.time() - t0, flush=True)
+        if pn == "標準":
+            lines = ["| 勝者＼敗者 | " + " | ".join(keys) + " |", "|---" * (len(keys) + 1) + "|"]
+            for w in keys:
+                lines.append(f"| {w} | " + " | ".join("" if w == l else str(pair[(w, l)]) for l in keys) + " |")
+            parts.append("#### 勝った相手の数（標準）\n\n" + "\n".join(lines))
+    total, _ = round_robin(keys, pop_policy_named, n=n)
+    parts.append("### 方針：相手ごとにばらばら（9 方針から毎戦くじ）\n\n" + fmt_rows(table(merge_policy(total))))
+    # 中忍頭 1人 対 中忍 2人（成長の差がどのくらい効くか）
+    lines = [CMP_HEAD]
+    for k in MAIN:
+        a0 = gaunt(BUILDS[k], n=n // 2, field=MAIN)
+        a1 = gaunt(BUILDS[k + "5"], n=n // 2, field=MAIN, base_key=k)
+        lines.append(cmp_line(f"{k}：中忍 → 中忍頭（相手は中忍どうし）", a0, a1))
+        print(lines[-1], flush=True)
+    parts.append("### 同じ相手（中忍の8ビルド）に、中忍のまま出るか中忍頭で出るか\n\n" + "\n".join(lines))
+    Path(out, "本番_中忍頭.md").write_text("\n\n".join(parts), encoding="utf-8")
+
+
+ALT5 = {"A": ("鎌鼬", {}), "B": ("鎌鼬", {}), "C": ("痛打", {"痛打": "縄術"}), "D": ("頑健", {}),
+        "E": ("鎌鼬", {}), "F": ("痛打", {"痛打": "火術"}), "G": ("痛打", {"痛打": "縄術"}), "H": ("鎌鼬", {})}
+
+
+def exp_cg_hyp(out, n):
+    """中忍頭で足したもの（5つ目の忍法・長所・忍具）を一つずつ替える。相手は中忍頭の8ビルド。"""
+    parts = []
+    for pol_name, opp in [("標準", None), ("ばらばら", _PopPolicy())]:
+        lines = [CMP_HEAD]
+        for k in MAIN:
+            b0 = BUILDS[k + "5"]
+            f0, m0, i0, sk = CG_PLAN[k]
+            alt, ask = ALT5[k]
+            rows = [(f"{k}5：5つ目の{f0}を外す（忍法4）", cg(k, fifth="", new_key=f"{k}5-")),
+                    (f"{k}5：5つ目 {f0}→{alt}", cg(k, fifth=alt, new_key=f"{k}5~").with_(
+                        sup_skill={**b0.sup_skill, **ask}))]
+            base_m = "+".join(m0 + i0)
+            if "日々の訓練" not in m0:
+                rows.append((f"{k}5：{base_m}→日々の訓練", cg(k, merits=("日々の訓練",), items=(), new_key=f"{k}5h")))
+            if "防御訓練" not in m0:
+                rows.append((f"{k}5：{base_m}→防御訓練（4点）", cg(k, merits=("防御訓練",), items=(), new_key=f"{k}5u")))
+            rows.append((f"{k}5：{base_m}→忍具2つ（兵糧丸・神通丸）", cg(k, merits=(), items=("兵糧丸", "神通丸"), new_key=f"{k}5i")))
+            if k == "H":
+                rows.append(("H5：風紀委員会+兵糧丸→風紀委員会+門下", cg(k, merits=("風紀委員会", "門下"), items=(), new_key="H5m")))
+            a0 = gaunt(b0, n=n, field=CG_MAIN, opp_policy=opp)
+            for name, b1 in rows:
+                a1 = gaunt(b1, n=n, field=CG_MAIN, opp_policy=opp, base_key=k + "5")
+                lines.append(cmp_line(name, a0, a1))
+                print(lines[-1], flush=True)
+        parts.append(f"### 相手の方針：{pol_name}（自分は標準）\n\n" + "\n".join(lines))
+    Path(out, "仮説_中忍頭.md").write_text("\n\n".join(parts), encoding="utf-8")
+
+
+def exp_cg_ougi(out, n):
+    exp_ougi(out, n, keys=CG_MAIN, field=CG_MAIN, fname="奥義の種類_中忍頭.md")
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("何", choices=["本番", "仮説", "ルール", "奥義開発", "奥義の種類"])
+    ap.add_argument("何", choices=["本番", "仮説", "ルール", "奥義開発", "奥義の種類", "中忍頭", "中忍頭の仮説", "中忍頭の奥義"])
     ap.add_argument("--出力", required=True)
     ap.add_argument("--回数", type=int, default=1000)
     a = ap.parse_args()
     Path(a.出力).mkdir(parents=True, exist_ok=True)
-    {"本番": exp_main, "仮説": exp_hyp, "ルール": exp_rules, "奥義開発": exp_dev, "奥義の種類": exp_ougi}[a.何](a.出力, a.回数)
+    {"本番": exp_main, "仮説": exp_hyp, "ルール": exp_rules, "奥義開発": exp_dev, "奥義の種類": exp_ougi,
+     "中忍頭": exp_cg_main, "中忍頭の仮説": exp_cg_hyp, "中忍頭の奥義": exp_cg_ougi}[a.何](a.出力, a.回数)
 
 
 if __name__ == "__main__":

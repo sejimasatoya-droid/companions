@@ -244,7 +244,15 @@ def main():
     ap.add_argument("--世代", type=int, default=12)
     ap.add_argument("--評価", type=int, default=1500)
     ap.add_argument("--ビルド", default="A,C,F,G,H")
+    ap.add_argument("--階級", default="中忍", choices=["中忍", "中忍頭"])
     a = ap.parse_args()
+    global TRAIN, HOLD, MAIN
+    sfx = ""
+    if a.階級 == "中忍頭":
+        TRAIN = [k + "5" for k in TRAIN]
+        HOLD = [k + "5" for k in HOLD]
+        MAIN = [k + "5" for k in MAIN]
+        sfx = "_中忍頭"
     out = Path(a.出力)
     out.mkdir(parents=True, exist_ok=True)
     pop = make_pop()
@@ -252,30 +260,31 @@ def main():
     if a.何 == "共通":
         theta, hist = es(BASE, TRAIN, TRAIN, pop, gens=a.世代, n_eval=a.評価)
         holds = [("相手が結託しない集団（学習したビルド）", TRAIN, TRAIN, make_pop(NOGANG)),
-                 ("見ていないビルド（D・F・H・F'・K・S どうし）", HOLD, HOLD, pop),
+                 ("見ていないビルド（" + "・".join(HOLD) + " どうし）", HOLD, HOLD, pop),
                  ("見ていないビルド・相手は全員 標準", HOLD, HOLD, std_pop),
                  ("全ビルド・相手は全員 標準", MAIN, MAIN, std_pop)]
-        report("共通", theta, TRAIN, TRAIN, pop, out, holds=holds)
+        report("共通" + sfx, theta, TRAIN, TRAIN, pop, out, holds=holds)
     elif a.何 == "ビルド別":
         uni = None
-        p = out / "学習_共通.json"
+        p = out / f"学習_共通{sfx}.json"
         if p.exists():
             uni = Policy(**json.loads(p.read_text(encoding="utf-8"))["theta"])
         for k in a.ビルド.split(","):
+            k = k + ("5" if sfx else "")
             opps = [x for x in MAIN if x != k]
             start = (uni or BASE).with_(name="学習")
             theta, hist = es(start, [k], opps, pop, gens=a.世代, n_eval=a.評価, seed=sum(map(ord, k)) % 1000)
             holds = [("相手は全員 標準", [k], opps, std_pop), ("相手が結託しない集団", [k], opps, make_pop(NOGANG))]
             if uni is not None:
                 holds.append(("相手は全員 共通の学習", [k], opps, PopPicker([uni.with_(name="共通")])))
-            report(f"ビルド別_{k}", theta, [k], opps, pop, out, holds=holds)
+            report(f"ビルド別_{k}" + sfx, theta, [k], opps, pop, out, holds=holds)
     else:
-        p = out / "学習_共通.json"
+        p = out / f"学習_共通{sfx}.json"
         uni = Policy(**json.loads(p.read_text(encoding="utf-8"))["theta"])
         pop2 = PopPicker([uni.with_(name="共通")])
         theta, hist = es(uni, TRAIN, TRAIN, pop2, gens=a.世代, n_eval=a.評価, seed=23)
         holds = [("相手は元の集団", TRAIN, TRAIN, pop), ("見ていないビルド・相手は共通", HOLD, HOLD, pop2)]
-        report("最善応答", theta, TRAIN, TRAIN, pop2, out, holds=holds)
+        report("最善応答" + sfx, theta, TRAIN, TRAIN, pop2, out, holds=holds)
 
 
 if __name__ == "__main__":

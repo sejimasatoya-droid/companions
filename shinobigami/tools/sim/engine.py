@@ -290,7 +290,7 @@ class Battle:
             if self.phase == "attack" and not f.ls_mode:
                 f.st["gyaku"] += 1
                 f.st["gyaku_plots"].append(f.plot)
-                if self.simul:
+                if self.simul or self.rules.gyaku_after_group:
                     f.gyaku_pending = True
                 else:
                     f.gyaku = True
@@ -527,7 +527,8 @@ class Battle:
             again = False
             for f in self.f:
                 if f.active and f.hp() == 0:
-                    if f.ougi.kind == "不死身" and self.fujimi(f) and f.hp() > 0:
+                    if (self.rules.fujimi_at_zero and f.ougi.kind == "不死身" and self.fujimi(f)
+                            and f.hp() > 0):
                         continue
                     f.active = False
                     src, cause = getattr(f, "last_src", (None, "?"))
@@ -587,7 +588,7 @@ class Battle:
             ps, _, pf = p_check(f.tn(n.skill) if not f.ls_mode else 5, gm, ffv)
             sup_p.append((s, ps))
             pf_all += pf
-            if not simul:
+            if not simul and not self.rules.gyaku_after_group:
                 proceed *= (1 - pf)
         og = f.ougi
         val = kill = 0.0
@@ -1145,6 +1146,12 @@ class Battle:
             if self.rules.damage_timing == "plot":
                 self.simul = False
                 self.apply_pending()
+                # 【不死身】は 0 になる前に使う（0 になったら脱落）。組のダメージの後、危なければ使う
+                if not self.rules.fujimi_at_zero:
+                    for f in self.f:
+                        if (f.active and f.ougi.kind == "不死身" and 0 < f.hp() <= f.pol.fs_hp
+                                and f.hp() < f.max_hp):
+                            self.fujimi(f)
             if sum(1 for f in self.f if f.active) <= 1:
                 break
         self.simul = False
@@ -1152,16 +1159,13 @@ class Battle:
 
     def end_round(self):
         self.phase = "end"
-        if self.rules.kyokuchi_from and self.round >= self.rules.kyokuchi_from:
-            for f in self.f:
-                if f.active:
-                    self.pending.append(Dmg(f, f, pts=[("rnd", "melee")], cause="疑似極地"))
-            self.apply_pending()
+        kyoku = bool(self.rules.kyokuchi_from and self.round >= self.rules.kyokuchi_from)
+        # 疑似極地の1点が来る前に、不死身・兵糧丸を使うか決める（0 になったら脱落なので、来る分を見込む）
         for f in self.f:
             if not f.active:
                 continue
             pol = f.pol
-            if f.ougi.kind == "不死身" and f.hp() <= pol.fs_hp and f.hp() < f.max_hp:
+            if f.ougi.kind == "不死身" and f.hp() - (1 if kyoku else 0) <= pol.fs_hp and f.hp() < f.max_hp:
                 self.fujimi(f)
             if f.hp() <= pol.hy_hp and f.can_item("兵糧丸") and not f.ougi.has("体質異常"):
                 if f.hp() < f.max_hp or f.status:
@@ -1170,6 +1174,11 @@ class Battle:
                         self.heal_hp(f, 1)
                     else:
                         self.cure_one(f)
+        if kyoku:
+            for f in self.f:
+                if f.active:
+                    self.pending.append(Dmg(f, f, pts=[("rnd", "melee")], cause="疑似極地"))
+            self.apply_pending()
         self.ko_check()
 
     def start_round(self):

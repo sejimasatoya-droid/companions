@@ -225,6 +225,146 @@ class TestMerits(unittest.TestCase):
         self.assertEqual(a.st.get("uke"), 1)
 
 
+class TestSeshimaAnswers(unittest.TestCase):
+    """瀬島の答え（シ1〜シ10、2026-12-11）。"""
+
+    def _area(self, rules):
+        b = battle(("G", "A", "C"), rules=rules)
+        g, a, c = b.f
+        b.phase = "attack"
+        for x in b.f:
+            x.plot = 1           # ファンブル値1：ファンブルなし
+            x.items = []
+        g.known_by = {1, 2}
+        b.rng = Dice([6, 6, 1, 2, 1, 2])   # A は奥義破りに成功（スペシャル）、C は失敗
+        b.execute(g, dict(ougi=True, targets=[a, c]))
+        return b
+
+    def test_area_break_cancels_whole(self):
+        # シ1：目標の1人でも奥義破りに成功したら、範囲攻撃全体が無効（既定）
+        b = self._area(DEFAULT)
+        self.assertEqual(DEFAULT.area_break, "whole")
+        self.assertEqual(b.pending, [])
+        self.assertEqual(b.f[0].st["ougi_broken"], 1)
+
+    def test_area_break_self_switch(self):
+        b = self._area(DEFAULT.with_(area_break="self"))
+        self.assertEqual([d.target.b.key for d in b.pending], ["C"])
+
+    def _crit(self, rules, third="leader"):
+        # F（クリヒ・異形化）が A を狙う。C は目標ではない
+        b = battle(("F", "A", "C"), rules=rules)
+        f, a, c = b.f
+        b.phase = "attack"
+        for x in b.f:
+            x.plot = 1
+            x.items = []
+        c.pol = c.pol.with_(break_third=third)
+        f.known_by = {1, 2}
+        b.rng = Dice([1, 2, 6, 6] + [1] * 20)    # A は失敗、C は成功
+        b.execute(f, dict(ougi=True, targets=[a]))
+        return b
+
+    def test_breaker_all_is_default(self):
+        # シ2：内容を知っている全員が奥義破りを試せる（既定）。損をしない C も、F が首位なら破りに来る
+        self.assertEqual(DEFAULT.breaker, "all")
+        self.assertEqual(self._crit(DEFAULT).pending, [])
+
+    def test_breaker_harmed_switch(self):
+        b = self._crit(DEFAULT.with_(breaker="harmed"))
+        self.assertEqual([d.target.b.key for d in b.pending], ["A"])
+
+    def test_third_party_can_decline(self):
+        b = self._crit(DEFAULT, third="never")
+        self.assertEqual([d.target.b.key for d in b.pending], ["A"])
+
+    def _kyokuchi(self, rules, key="H"):
+        b = battle((key, "A", "F"), rules=rules)
+        h = b.f[0]
+        h.extra = 0
+        h.items = []
+        h.col = [True, False, False, False, False, False]    # 残り1点
+        b.round = rules.kyokuchi_from
+        b.rng = Dice([1] * 10)
+        b.end_round()
+        return h
+
+    def test_kyokuchi_zettai(self):
+        # シ5：疑似極地の1点は【絶対防御】で消せる（既定）
+        h = self._kyokuchi(DEFAULT)
+        self.assertTrue(h.active)
+        self.assertEqual(h.ougi_uses, 1)
+        h = self._kyokuchi(DEFAULT.with_(kyokuchi_zettai=False))
+        self.assertFalse(h.active)
+
+    def test_kyokuchi_zettai_free_use(self):
+        # 回数制限のない絶対防御は、致命でなくても疑似極地に使う（そのラウンドに使っていなければ損がない）
+        from sim.model import O
+        BUILDS["H~"] = BUILDS["H"].with_(key="H~", ougi=O("絶対防御", "野戦術"))
+        try:
+            b = battle(("H~", "A", "F"))
+            h = b.f[0]
+            hp = h.hp()
+            b.round = DEFAULT.kyokuchi_from
+            b.end_round()
+            self.assertEqual(h.hp(), hp)
+            self.assertEqual(h.ougi_uses, 1)
+        finally:
+            del BUILDS["H~"]
+
+    def test_fujimi_before_zero_kept(self):
+        # シ4：「0になった瞬間に使える」と「0になったら脱落」は両立しないので、既定は「0 になる前に使う」のまま
+        self.assertFalse(DEFAULT.fujimi_at_zero)
+
+    def test_ninzu_gentei(self):
+        # シ9：人数限定は弱みにしてよい（既定）。取れないなら射程低下に置き換える
+        self.assertIn("人数限定", battle(("G", "A", "C")).f[0].ougi.weaknesses)
+        og = battle(("G", "A", "C"), rules=DEFAULT.with_(ninzu_gentei_ok=False)).f[0].ougi
+        self.assertNotIn("人数限定", og.weaknesses)
+        self.assertIn("射程低下", og.weaknesses)
+
+    def test_main_uses(self):
+        # シ10：回数制限はメインフェイズで使った分も数える
+        for mu, ok_after_one in ((0, True), (1, False)):
+            b = battle(("A", "C", "F"), rules=DEFAULT.with_(main_uses=mu))
+            a = b.f[0]
+            self.assertTrue(a.ougi_ok())
+            b.use_ougi(a, harmed=[b.f[1]])
+            a.ougi_round = False
+            self.assertEqual(a.ougi_ok(), ok_after_one)
+        # 回数制限のない奥義には効かない
+        b = battle(("G", "A", "C"), rules=DEFAULT.with_(main_uses=1))
+        self.assertEqual(b.f[0].main_spent, 0)
+
+
+class TestCorner(unittest.TestCase):
+    def test_pure_corner(self):
+        b = battle(("Z", "A", "C"))
+        z = b.f[0]
+        z.pol = BASE.with_(corner=-1)
+        self.assertEqual(b.choose_plot(z), 1)
+        z.pol = BASE.with_(corner=1)
+        self.assertEqual(b.choose_plot(z), 6)
+
+    def test_reach_prob(self):
+        # 間合1の接近戦攻撃だけ・奥義なし：プロット1なら、相手（一様）が1か2にいる見込み 2/6 が2人分
+        b = battle(("Z", "A", "C"), rules=DEFAULT.with_(ougi_dev=False))
+        z = b.f[0]
+        z.np = {"接近戦攻撃": z.np["接近戦攻撃"]}
+        z.ougi = z.ougi.__class__("絶対防御", "分身の術")
+        self.assertAlmostEqual(b.reach_prob(z, 1), 1 - (4 / 6) ** 2)
+        self.assertAlmostEqual(b.reach_prob(z, 3), 1 - (3 / 6) ** 2)
+
+    def test_reach_corner(self):
+        b = battle(("G", "A", "C"))
+        g = b.f[0]
+        g.pol = BASE.with_(corner=1, corner_reach=True, corner_p=0.0)
+        self.assertEqual(b.choose_plot(g), 6)
+        g.pol = BASE.with_(corner=1, corner_reach=True, corner_p=1.01)
+        best = max(range(6, 0, -1), key=lambda p: b.reach_prob(g, p))
+        self.assertEqual(b.choose_plot(g), best)
+
+
 class TestRun(unittest.TestCase):
     def test_runs(self):
         rng = random.Random(3)

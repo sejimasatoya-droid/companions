@@ -59,7 +59,11 @@ class Fighter:
         og = build.ougi
         if not rules.ougi_dev:
             og = Ougi(og.kind, og.skill)
+        elif not rules.ninzu_gentei_ok and "人数限定" in og.weaknesses:
+            og = dc_replace(og, weaknesses=tuple("射程低下" if w == "人数限定" else w for w in og.weaknesses))
         self.ougi = og
+        # 【回数制限】：メインフェイズで使った分も数える（瀬島の決めたこと）
+        self.main_spent = rules.main_uses if og.has("回数制限") else 0
         self.learned = list(build.skills)
         # 追加の【生命力】
         self.slot_src = []      # 忍法ごとの追加スロット数
@@ -181,7 +185,7 @@ class Fighter:
         og = self.ougi
         if self.ougi_round:
             return False
-        if og.has("回数制限") and self.ougi_uses >= 2:
+        if og.has("回数制限") and self.ougi_uses + self.main_spent >= 2:
             return False
         if og.has("発動条件") and og.kind != "不死身" and self.hp() > 3:
             return False
@@ -394,15 +398,32 @@ class Battle:
         f.touch()
 
     # ================= 奥義 =================
-    def use_ougi(self, u, harmed, value=2.0):
-        """奥義を使う（使用回数・情報・奥義破り）。効果を出すなら True。"""
+    def wants_break(self, o, u, harmed):
+        """o は u の奥義を破りに行くか（o が損をする者でないとき、方針の break_third で決める）。"""
+        if harmed is None or o in harmed:
+            return True
+        bt = o.pol.break_third
+        if bt == "always":
+            return True
+        if bt == "never":
+            return False
+        others = [x for x in self.f if x.active and x is not o]
+        return bool(others) and u.hp() >= max(x.hp() for x in others)
+
+    def use_ougi(self, u, harmed, value=2.0, partial=False):
+        """奥義を使う（使用回数・情報・奥義破り）。効果を出すなら True。
+        partial=True（【範囲攻撃】で rules.area_break="self"）：目標がそれぞれ振り、破った目標を self.exempt に入れる。
+        奥義全体は無効にならない。"""
         u.ougi_round = True
         u.ougi_uses += 1
         u.st["ougi_used"] += 1
         broken = False
+        self.exempt = set()
         if u.known_by:
-            if harmed is None or self.rules.breaker == "all":
-                pool = u.opponents()
+            if partial:
+                pool = list(harmed)
+            elif harmed is None or self.rules.breaker == "all":
+                pool = [o for o in u.opponents() if self.wants_break(o, u, harmed)]
             else:
                 pool = harmed
             for o in pool:
@@ -413,7 +434,10 @@ class Battle:
                 mod = self.rules.break_mod - (2 if u.ougi.has("くらまし") else 0) - (1 if u.has("沈黙") else 0)
                 r = self.check(o, u.ougi.skill, mod, purpose="break", interest=[u], value=value)
                 if r["ok"]:
-                    broken = True
+                    if partial:
+                        self.exempt.add(o.i)
+                    else:
+                        broken = True
         for o in self.f:
             if o is not u:
                 u.known_by.add(o.i)
@@ -475,8 +499,10 @@ class Battle:
         # 絶対防御
         og = t.ougi
         lethal = len(pts) >= t.hp()
+        # 疑似極地の1点はラウンドの終わりに来るので、そのラウンドにまだ使っていなければ使っても損がない
+        free = d.cause == "疑似極地" and not og.has("回数制限")
         if (og.kind == "絶対防御" and t.ougi_ok() and not d.no_zettai
-                and (len(pts) >= t.pol.zd_min or lethal)):
+                and (len(pts) >= t.pol.zd_min or lethal or free)):
             allowed = [p for p in pts if not og.zeijaku or p[1] == og.zeijaku]
             if allowed and self.use_ougi(t, harmed=None, value=len(pts)):
                 cap = 4 + (1 if og.has("張り") else 0) - (1 if og.has("防御低下") else 0)
@@ -681,7 +707,10 @@ class Battle:
         p_ok = 1.0
         # 奥義破りの見込み
         if f.known_by:
-            pool = f.opponents() if self.rules.breaker == "all" else targets
+            if self.rules.breaker == "all" and not (og.kind == "範囲攻撃" and self.rules.area_break == "self"):
+                pool = [o for o in f.opponents() if self.wants_break(o, f, targets)]
+            else:
+                pool = targets
             mod = self.rules.break_mod - (2 if og.has("くらまし") else 0) - (1 if f.has("沈黙") else 0)
             for o in pool:
                 if o.i in f.known_by and not o.gyaku:
@@ -824,8 +853,13 @@ class Battle:
         if plan.get("ougi"):
             T = plan["targets"]
             og = f.ougi
-            if self.use_ougi(f, harmed=T, value=3.0):
+            partial = og.kind == "範囲攻撃" and self.rules.area_break == "self"
+            if self.use_ougi(f, harmed=T, value=3.0, partial=partial):
+                if partial and self.exempt:
+                    f.st["ougi_broken"] += len(self.exempt) / len(T)
                 for t in T:
+                    if partial and t.i in self.exempt:
+                        continue
                     if og.kind == "クリティカルヒット":
                         n = 4 - (1 if og.has("威力低下") else 0)
                         pts = [("rnd", "ougi")] * n + ([("rnd", "melee")] if og.has("断ち") else [])
@@ -1058,9 +1092,42 @@ class Battle:
         pp = f.b.plot_pref
         return pp[0] if self.round == 1 or len(pp) == 1 else pp[1]
 
+    def reach_prob(self, f, p):
+        """プロット p に置いたとき、主力（攻撃忍法・攻撃の奥義）が相手の誰かに届く見込み（相手のプロットの読みから）。"""
+        bonus = f.cap() - f.plot
+        hits = []      # (間合, 最小の差, 高い相手を選べない)
+        for n, x in f.np.items():
+            if x.kind == "atk" and f.has(n) and x.cost <= p + bonus:
+                hits.append((x.rng, x.min_diff, x.no_higher))
+        og = f.ougi
+        if og.kind in ("クリティカルヒット", "範囲攻撃") and f.ougi_ok():
+            r = (1 if og.kind == "クリティカルヒット" else 3) + (1 if og.has("伸ばし") else 0) - (1 if og.has("射程低下") else 0)
+            hits.append((r, 0, False))
+        miss = 1.0
+        for o in f.opponents():
+            dd = self.opp_dist(f, o)
+            pr = sum(dd[q - 1] for q in range(1, 7)
+                     if any(md <= abs(p - q) <= rg and not (nh and q > p) for rg, md, nh in hits))
+            miss *= 1 - pr
+        return 1 - miss
+
+    def corner_plot(self, f):
+        pol = f.pol
+        mx = min(6, f.b.max_plot)
+        order = list(range(1, mx + 1)) if pol.corner < 0 else list(range(mx, 0, -1))
+        if not pol.corner_reach:
+            return order[0]
+        rp = {p: self.reach_prob(f, p) for p in order}
+        for p in order:
+            if rp[p] >= pol.corner_p:
+                return p
+        return max(order, key=lambda p: rp[p])
+
     def choose_plot(self, f):
         mode = f.pol.plot_mode
         mx = min(6, f.b.max_plot)
+        if f.pol.corner:
+            return self.corner_plot(f)
         if mode == "uniform":
             return self.rng.randint(1, mx)
         if mode == "fixed":
@@ -1177,7 +1244,8 @@ class Battle:
         if kyoku:
             for f in self.f:
                 if f.active:
-                    self.pending.append(Dmg(f, f, pts=[("rnd", "melee")], cause="疑似極地"))
+                    self.pending.append(Dmg(f, f, pts=[("rnd", "melee")], cause="疑似極地",
+                                            no_zettai=not self.rules.kyokuchi_zettai))
             self.apply_pending()
         self.ko_check()
 

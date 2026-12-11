@@ -5,6 +5,7 @@
     python3 -m sim.experiments 仮説 --出力 /tmp/out
     python3 -m sim.experiments ルール --出力 /tmp/out
     python3 -m sim.experiments 奥義開発 --出力 /tmp/out
+    python3 -m sim.experiments 角 --出力 /tmp/out          # 角のプロット：純粋な角と「届く角」
 結果は 出力/<名前>.md に markdown の表で書く。
 """
 import argparse
@@ -15,7 +16,7 @@ from pathlib import Path
 
 from .core import wilson
 from .model import BUILDS, MAIN, O, swap_ninpo, DEV, CG_MAIN, CG_EXTRA, CG_PLAN, cg
-from .policy import PRESETS, BASE
+from .policy import PRESETS, BASE, Policy
 from .rules import DEFAULT
 from .run import round_robin, gauntlet, table, fmt_rows
 
@@ -210,8 +211,16 @@ def exp_rules(out, n):
         ("ダメージの適用＝ラウンドの終わり", DEFAULT.with_(damage_timing="round")),
         ("ファンブル値は最低2", DEFAULT.with_(fumble_min2=True)),
         ("汎用攻撃3種とも無料", DEFAULT.with_(generic_free="all3")),
-        ("奥義破りは知っている全員が試す", DEFAULT.with_(breaker="all")),
+        ("奥義破りは損をする者だけ（2026-12-11 の答えの前の既定）", DEFAULT.with_(breaker="harmed")),
+        ("損をしない第三者もいつも奥義破りを試す", "third_always"),
+        ("損をしない第三者は奥義破りを試さない", "third_never"),
+        ("範囲攻撃の奥義破りは破った者にだけ効く", DEFAULT.with_(area_break="self")),
+        ("疑似極地の1点は絶対防御で消せない", DEFAULT.with_(kyokuchi_zettai=False)),
+        ("人数限定を弱みにできない（射程低下に）", DEFAULT.with_(ninzu_gentei_ok=False)),
+        ("回数制限：メインフェイズで1回使った", DEFAULT.with_(main_uses=1)),
+        ("答えの前の既定（損をする者だけ・疑似極地は消せない）", DEFAULT.with_(breaker="harmed", kyokuchi_zettai=False)),
         ("奥義を最初から知られている", DEFAULT.with_(known_at_start=1.0)),
+        ("奥義を最初から知られている確率 1/3", DEFAULT.with_(known_at_start=1 / 3)),
         ("奥義破り−2（くらまし相当を全員に）", DEFAULT.with_(break_mod=-2)),
         ("肉迫修正あり", DEFAULT.with_(nikuhaku=True)),
         ("呪いで頑健のスロットも消える", DEFAULT.with_(curse_removes_slots=True)),
@@ -239,7 +248,12 @@ def exp_rules(out, n):
     lines.append(row("既定", base))
     print(lines[-1], flush=True)
     for name, r in switches:
-        t, _ = round_robin(keys, BASE, rules=r, n=n)
+        pol = BASE
+        if r == "third_always":
+            r, pol = DEFAULT, BASE.with_(break_third="always")
+        elif r == "third_never":
+            r, pol = DEFAULT, BASE.with_(break_third="never")
+        t, _ = round_robin(keys, pol, rules=r, n=n)
         lines.append(row(name, t))
         print(lines[-1], flush=True)
     se = (0.33 * 0.67 / (n * 21)) ** 0.5 * 1.96
@@ -266,9 +280,13 @@ def exp_dev(out, n):
         for s, w in opts[og.kind]:
             zj = "ranged" if "脆弱性" in w else ""
             bb = b.with_(key=f"{k}<{'・'.join(s + w) or 'なし'}>", ougi=O(og.kind, og.skill, s, w, zeijaku=zj))
-            for kn in (0.0, 1.0):
-                a = gaunt(bb, n=n, rules=DEFAULT.with_(known_at_start=kn))
-                rows.append(f"| {k} | {og.kind} | {'・'.join(s) or '—'} | {'・'.join(w) or '—'} | {'知られている' if kn else '知られていない'} | {fmt_wr(a)} | {a.ougi_used / a.games:.2f} | {a.ougi_broken / max(1, a.ougi_used):.0%} |")
+            cases = [(0.0, 0), (1.0, 0)]
+            if "回数制限" in w:
+                cases.append((0.0, 1))
+            for kn, mu in cases:
+                a = gaunt(bb, n=n, rules=DEFAULT.with_(known_at_start=kn, main_uses=mu))
+                lab = ('知られている' if kn else '知られていない') + ('・メインで1回使用' if mu else '')
+                rows.append(f"| {k} | {og.kind} | {'・'.join(s) or '—'} | {'・'.join(w) or '—'} | {lab} | {fmt_wr(a)} | {a.ougi_used / a.games:.2f} | {a.ougi_broken / max(1, a.ougi_used):.0%} |")
                 print(rows[-1], flush=True)
     Path(out, "奥義開発.md").write_text(
         "| ビルド | 奥義 | 強み | 弱み | 開始時の情報 | 勝率 | 奥義/戦 | 破られ率 |\n|---|---|---|---|---|---|---|---|\n" + "\n".join(rows),
@@ -286,9 +304,9 @@ def exp_ougi(out, n, keys=None, field=None, fname="奥義の種類.md", dev=None
     field = field or FIELD
     dev = dev or DEV
     parts = []
-    for label, rules, opp in [("情報なしで始まる・相手は標準", DEFAULT, None),
-                              ("全員が奥義の情報を持って始まる・相手は標準", DEFAULT.with_(known_at_start=1.0), None),
-                              ("情報なしで始まる・相手は乱数", DEFAULT, PRESETS["乱数"])]:
+    for label, rules, opp, nn in [("情報なしで始まる（主）・相手は標準", DEFAULT, None, n),
+                                  ("全員が奥義の情報を持って始まる（副）・相手は標準", DEFAULT.with_(known_at_start=1.0), None, n),
+                                  ("情報なしで始まる・相手は乱数", DEFAULT, PRESETS["乱数"], n // 2)]:
         lines = ["| ビルド | " + " | ".join(KINDS) + " |", "|---" * (len(KINDS) + 1) + "|"]
         for k in keys:
             b = B[k]
@@ -296,7 +314,7 @@ def exp_ougi(out, n, keys=None, field=None, fname="奥義の種類.md", dev=None
             for kind in KINDS:
                 s_, w_ = dev[kind]
                 bb = b.with_(key=f"{k}<{kind}>", ougi=O(kind, b.ougi.skill, s_, w_))
-                a = gaunt(bb, n=n, rules=rules, opp_policy=opp, field=field)
+                a = gaunt(bb, n=nn, rules=rules, opp_policy=opp, field=field)
                 p, lo, hi = a.rate()
                 cells.append(f"{p:.1%}" + ("（元）" if kind == b.ougi.kind else ""))
             lines.append(f"| {k} | " + " | ".join(cells) + " |")
@@ -391,15 +409,49 @@ def exp_cg_ougi(out, n):
     exp_ougi(out, n, keys=CG_MAIN, field=CG_MAIN, fname="奥義の種類_中忍頭.md", dev=DEV_BEST)
 
 
+# ---------------------------------------------------------------------------
+CORNER_POLS = [
+    ("標準（読み）", BASE),
+    ("純粋な角・1", BASE.with_(name="角1", corner=-1)),
+    ("届く角・低い側（見込み½）", BASE.with_(name="届く角低", corner=-1, corner_reach=True)),
+    ("届く角・低い側（見込み0.8）", BASE.with_(name="届く角低8", corner=-1, corner_reach=True, corner_p=0.8)),
+    ("純粋な角・6", BASE.with_(name="角6", corner=1)),
+    ("届く角・高い側（見込み½）", BASE.with_(name="届く角高", corner=1, corner_reach=True)),
+    ("届く角・高い側（見込み0.8）", BASE.with_(name="届く角高8", corner=1, corner_reach=True, corner_p=0.8)),
+]
+
+
+def exp_corner(out, n, keys=("G5", "F5", "F'5", "A5")):
+    """角のプロット：純粋な角（いつも 1 か 6）と、「主力が誰かに届く見込みが半分以上の値の中で一番端」を比べる。
+    相手は中忍頭の 8 ビルド。自分以外は相手の方針。"""
+    parts = []
+    for opp_name, opp in [("標準", None), ("ばらばら", _PopPolicy()), ("乱数", PRESETS["乱数"])]:
+        lines = ["| ビルド | " + " | ".join(n_ for n_, _ in CORNER_POLS) + " | 届く角の置き方（平均） |",
+                 "|---" * (len(CORNER_POLS) + 2) + "|"]
+        for k in keys:
+            cells = []
+            pl = ""
+            for pn, pol in CORNER_POLS:
+                a = gaunt(BUILDS[k], policy=pol, n=n, field=CG_MAIN, opp_policy=opp or BASE, base_key=k)
+                cells.append(fmt_wr(a))
+                if pn.startswith("届く角"):
+                    tot = sum(a.plots.values())
+                    pl += f"{pn[3:]} {sum(p * v for p, v in a.plots.items()) / max(1, tot):.1f}／"
+            lines.append(f"| {k} | " + " | ".join(cells) + f" | {pl.rstrip('／')} |")
+            print(opp_name, lines[-1], flush=True)
+        parts.append(f"### 相手の方針：{opp_name}\n\n" + "\n".join(lines))
+    Path(out, "角.md").write_text(f"各ビルド 21 組 × {n} 戦。\n\n" + "\n\n".join(parts), encoding="utf-8")
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("何", choices=["本番", "仮説", "ルール", "奥義開発", "奥義の種類", "中忍頭", "中忍頭の仮説", "中忍頭の奥義"])
+    ap.add_argument("何", choices=["本番", "仮説", "ルール", "奥義開発", "奥義の種類", "中忍頭", "中忍頭の仮説", "中忍頭の奥義", "角"])
     ap.add_argument("--出力", required=True)
     ap.add_argument("--回数", type=int, default=1000)
     a = ap.parse_args()
     Path(a.出力).mkdir(parents=True, exist_ok=True)
     {"本番": exp_main, "仮説": exp_hyp, "ルール": exp_rules, "奥義開発": exp_dev, "奥義の種類": exp_ougi,
-     "中忍頭": exp_cg_main, "中忍頭の仮説": exp_cg_hyp, "中忍頭の奥義": exp_cg_ougi}[a.何](a.出力, a.回数)
+     "中忍頭": exp_cg_main, "中忍頭の仮説": exp_cg_hyp, "中忍頭の奥義": exp_cg_ougi, "角": exp_corner}[a.何](a.出力, a.回数)
 
 
 if __name__ == "__main__":

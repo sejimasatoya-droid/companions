@@ -176,6 +176,7 @@ class Battle:
         self.simul = False
         self.ev_cache = ev_cache if ev_cache is not None else {}
         self.log = None
+        self.trace = None        # 動き方の記録（learn.py が使う）
         for f in self.f:
             for o in self.f:
                 if o is not f and self.rng.random() < rules.known_at_start:
@@ -1056,6 +1057,12 @@ class Battle:
         for f in act:
             f.hist.append(f.plot)
             f.st["plots"].append(f.plot)
+            if self.trace is not None:
+                opp = f.opponents()
+                self.trace.append(("plot", f.b.key, f.pol.name, self.round, f.hp(),
+                                   bool(opp) and f.hp() > max(o.hp() for o in opp),
+                                   bool(opp) and f.hp() < min(o.hp() for o in opp), f.plot,
+                                   min((abs(f.plot - o.plot) for o in opp), default=0)))
 
     # ================= ラウンド =================
     def attack_phase(self):
@@ -1074,6 +1081,16 @@ class Battle:
                     f.extra_at = None
                 f.acted = True
                 plan = self.choose_plan(f, extra=extra)
+                if plan and self.trace is not None:
+                    opp = f.opponents()
+                    if len(opp) >= 2 and len(plan["targets"]) == 1:
+                        t = plan["targets"][0]
+                        others = [o for o in opp if o is not t]
+                        self.trace.append(("target", f.b.key, f.pol.name, self.round,
+                                           t.hp() < min(o.hp() for o in others),
+                                           t.hp() > max(o.hp() for o in others),
+                                           t.i in f.hit_by_last and not any(o.i in f.hit_by_last for o in others),
+                                           bool(plan.get("ougi"))))
                 if plan:
                     self.say(f"R{self.round} p{v} {f.b.key}: {plan.get('atk', '奥義')} → {[t.b.key for t in plan['targets']]}")
                     self.execute(f, plan)

@@ -84,3 +84,10 @@ memories.md が長くなってきたら、古い話を要約にまとめてよ�
 - ルールを引く前に `python dnd/rules/fetch.py` でデータを取る（コンテナが新しいと無いため）
 - dnd/scenarios/_原文/ はネタバレなので、ユーザーに中身を見せない。使うときは index.md で選び、世界に合わせて組み替える
 - 会話の終わりに冒険の記録・主人公・NPC・世界ノートを更新し、コミットして push する
+
+## シノビガミ
+ユーザーがシノビガミで遊びたいと言ったら、Claude は GM をする。詳しい運用は shinobigami/CLAUDE.md に従う。
+- 会話の始めに shinobigami/CLAUDE.md・README.md・ルール早見.md・裁定メモ.md と、遊ぶ PC のシート、続きならそのセッションのファイルを読む
+- データ（忍法・奥義・背景・忍具・表）は `python shinobigami/tools/shinobi.py 引く <名前>` で引く。判定・表もこの道具で振る
+- shinobigami/セッション/*/gm/ はGM専用。中身を会話・ログ・公開ファイルに漏らさない
+- 終わり方は人物との会話と同じ（ログとシートを更新し、コミットして push）

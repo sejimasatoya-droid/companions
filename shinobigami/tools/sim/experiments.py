@@ -277,11 +277,12 @@ def exp_dev(out, n):
 KINDS = ["クリティカルヒット", "範囲攻撃", "絶対防御", "不死身", "完全成功", "判定妨害"]
 
 
-def exp_ougi(out, n, keys=None, field=None, fname="奥義の種類.md"):
+def exp_ougi(out, n, keys=None, field=None, fname="奥義の種類.md", dev=None):
     """どのビルドにどの奥義が合うか（場合による、を表にする）。"""
     B = BUILDS
     keys = keys or MAIN
     field = field or FIELD
+    dev = dev or DEV
     parts = []
     for label, rules, opp in [("情報なしで始まる・相手は標準", DEFAULT, None),
                               ("全員が奥義の情報を持って始まる・相手は標準", DEFAULT.with_(known_at_start=1.0), None),
@@ -291,7 +292,7 @@ def exp_ougi(out, n, keys=None, field=None, fname="奥義の種類.md"):
             b = B[k]
             cells = []
             for kind in KINDS:
-                s_, w_ = DEV[kind]
+                s_, w_ = dev[kind]
                 bb = b.with_(key=f"{k}<{kind}>", ougi=O(kind, b.ougi.skill, s_, w_))
                 a = gaunt(bb, n=n, rules=rules, opp_policy=opp, field=field)
                 p, lo, hi = a.rate()
@@ -355,6 +356,13 @@ def exp_cg_hyp(out, n):
             more = tuple(dict.fromkeys(m0 + ("日々の訓練", "防御訓練")))
             rows.append((f"{k}5：弱点で功績点を足し、長所を {'+'.join(more)} に（忍具は元のまま）",
                          cg(k, merits=more, new_key=f"{k}5w")))
+            og = b0.ougi
+            if "回数制限" in og.weaknesses:
+                rows.append((f"{k}5：奥義（{og.kind}）の強み・弱み（{'・'.join(og.strengths + og.weaknesses)}）を外す",
+                             b0.with_(key=f"{k}5o", ougi=O(og.kind, og.skill))))
+                if og.kind == "クリティカルヒット":
+                    rows.append((f"{k}5：クリヒの弱みを 回数制限→発動条件",
+                                 b0.with_(key=f"{k}5p", ougi=O(og.kind, og.skill, og.strengths, ("発動条件",)))))
             if k == "H":
                 rows.append(("H5：風紀委員会+兵糧丸→風紀委員会+門下", cg(k, merits=("風紀委員会", "門下"), items=(), new_key="H5m")))
             a0 = gaunt(b0, n=n, field=CG_MAIN, opp_policy=opp)
@@ -366,8 +374,19 @@ def exp_cg_hyp(out, n):
     Path(out, "仮説_中忍頭.md").write_text("\n\n".join(parts), encoding="utf-8")
 
 
+# 中忍の「奥義開発」の表で良かった強み・弱み（回数制限を取ると損なので、クリヒ・絶対防御・判定妨害は開発しない）
+DEV_BEST = {
+    "クリティカルヒット": ((), ()),
+    "範囲攻撃": (("撃ち",), ("人数限定",)),
+    "絶対防御": ((), ()),
+    "不死身": (("定め",), ("体質異常",)),
+    "完全成功": (("瞬き",), ("分野限定",)),
+    "判定妨害": ((), ()),
+}
+
+
 def exp_cg_ougi(out, n):
-    exp_ougi(out, n, keys=CG_MAIN, field=CG_MAIN, fname="奥義の種類_中忍頭.md")
+    exp_ougi(out, n, keys=CG_MAIN, field=CG_MAIN, fname="奥義の種類_中忍頭.md", dev=DEV_BEST)
 
 
 def main():

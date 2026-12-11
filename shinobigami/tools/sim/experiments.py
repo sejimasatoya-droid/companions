@@ -352,6 +352,9 @@ def exp_cg_hyp(out, n):
             if "防御訓練" not in m0:
                 rows.append((f"{k}5：{base_m}→防御訓練（4点）", cg(k, merits=("防御訓練",), items=(), new_key=f"{k}5u")))
             rows.append((f"{k}5：{base_m}→忍具2つ（兵糧丸・神通丸）", cg(k, merits=(), items=("兵糧丸", "神通丸"), new_key=f"{k}5i")))
+            more = tuple(dict.fromkeys(m0 + ("日々の訓練", "防御訓練")))
+            rows.append((f"{k}5：弱点で功績点を足し、長所を {'+'.join(more)} に（忍具は元のまま）",
+                         cg(k, merits=more, new_key=f"{k}5w")))
             if k == "H":
                 rows.append(("H5：風紀委員会+兵糧丸→風紀委員会+門下", cg(k, merits=("風紀委員会", "門下"), items=(), new_key="H5m")))
             a0 = gaunt(b0, n=n, field=CG_MAIN, opp_policy=opp)

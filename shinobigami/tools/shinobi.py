@@ -49,21 +49,16 @@ def where(table, name):
 
 def distance(table, frm, to, tokui):
     """特技表の距離。縦は1マスで1。横は分野の列で1、列のあいだのすき間で1。
-    得意分野の両隣のすき間は塗りつぶされていて数えない。表の左右の端はつながっている。"""
+    得意分野の両隣のすき間は塗りつぶされていて数えない（要確認）。
+    表の上端と下端、左端と右端はつながっていない（基本ルルブ p53）。"""
     (c1, r1), (c2, r2) = where(table, frm), where(table, to)
     gaps_filled = set()
     if tokui in BUNYA:
         t = BUNYA.index(tokui)
-        gaps_filled = {(t - 1) % 6, t}  # すき間 g は 列 g と 列 g+1 のあいだ
-    best = None
-    for step in (1, -1):
-        cost, c = 0, c1
-        while c != c2:
-            gap = c if step == 1 else (c - 1) % 6
-            cost += (0 if gap in gaps_filled else 1) + 1
-            c = (c + step) % 6
-        best = cost if best is None else min(best, cost)
-    return best + abs(r1 - r2)
+        gaps_filled = {t - 1, t}  # すき間 g は 列 g と 列 g+1 のあいだ
+    lo, hi = sorted((c1, c2))
+    cost = sum(1 + (0 if g in gaps_filled else 1) for g in range(lo, hi))
+    return cost + abs(r1 - r2)
 
 
 def target(table, skill, learned, tokui):

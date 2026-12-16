@@ -14,6 +14,8 @@
   python 玉響.py 従う 名 合う [--押し n] [--種 大胆]   玉の助言に従うか
         合う 0〜3：理由がその子の価値・目的に合うか（強く言っても上がらない）。押し：何度押したか（押すほど通りにくい）
   python 玉響.py 判定 確率 理由...              例: 判定 0.4 舟を盗めるか
+  python 玉響.py 技 名 能力 難しさ 理由...       能力の判定（難しさ 0〜5）。使えば伸びる。例: 技 ノノ 値切り 3 パン屋の女房
+  python 玉響.py 教える 教える人 習う人 能力     例: 教える イルゼ ノノ 火 ／ 教える 玉 イルゼ 薬草
   python 玉響.py 縁 名 増減                    例: 縁 ノノ 0.05（閾値を越えたら力が開く）
   python 玉響.py 力 名                         玉が力を使った（追手の手がかりが増える）
   python 玉響.py 来る ／ 帰る                  瀬島が来たら速さ1（現実と同じ）、帰ったら8倍に戻す
@@ -349,6 +351,40 @@ INNER = {
     ],
 }
 
+# 能力（0〜5。3 で年相応の大人並み）。使えば伸び、教われば伸びる。gm/イルゼ.md・ノノ.md の能力の欄と合わせる
+ABIL = {
+    # 体
+    "持久": "長く歩きつづける力", "足": "走る速さ", "寒さ": "寒さへの強さ", "目立たなさ": "小ささ・人目につきにくさ",
+    # 技
+    "手先": "錠前・罠・繕いもの", "火": "火をおこし、守る",
+    # 知
+    "森": "森で食べ物と道を見つける", "方角": "太陽と星で方角を知る", "数": "数えて計算する", "町": "町と市場の暮らしを知る",
+    "薬草": "効く草と毒の草を見分ける", "字": "字を読む", "印": "値札の印・紋・刻印・割符を読む", "泳ぎ": "泳ぐ",
+    # 人
+    "話す": "愛想よく話し、頼む", "値切り": "取引し、値切る", "作り話": "前もって嘘の筋書きを作る", "機転": "その場で言い抜ける",
+    "顔色": "人の顔色と本心を読む",
+}
+ABIL0 = {
+    "イルゼ": {"持久": 4, "足": 4, "寒さ": 4, "目立たなさ": 1, "手先": 4, "火": 3, "森": 3, "方角": 3, "数": 4, "町": 1,
+              "薬草": 1, "字": 0, "印": 1, "泳ぎ": 0, "話す": 1.5, "値切り": 1, "作り話": 3, "機転": 1, "顔色": 1},
+    "ノノ": {"持久": 1.5, "足": 2, "寒さ": 1, "目立たなさ": 4, "手先": 2, "火": .5, "森": .5, "方角": .5, "数": 2.5, "町": 4,
+            "薬草": 0, "字": 0, "印": 2.5, "泳ぎ": .5, "話す": 4, "値切り": 4, "作り話": 2, "機転": 3.5, "顔色": 4},
+}
+
+
+def lv(st, n, a):
+    return st[n]["能力"][a]
+
+
+def grow(st, n, a, amt, log=None):
+    """使って伸びる。上にいくほど伸びにくい"""
+    k = st[n]["能力"]
+    old = k[a]
+    k[a] = round(min(5, old + amt * (1 - old / 6)), 3)
+    if log and int(old * 2) != int(k[a] * 2):   # 0.5 刻みを越えたら知らせる
+        log(f"    ↑ {n}の{a}（{ABIL[a]}）が伸びた：{round(old, 2)} → {round(k[a], 2)}")
+
+
 POWERS = [("灯り", .5), ("耳", .65), ("先見", .8), ("守り", .95)]
 
 
@@ -362,8 +398,8 @@ def initial(seed):
         "持ち物": ["玉（ノノ）", "針金（イルゼ）", "火打ち石", "薄い毛布一枚", "パンのかけらの包み"],
         "天気": "晴れ、ひどい霜", "寒さ": .55,
         "方針": "歩く",
-        "イルゼ": {"体力": .7, "恐れ": .45, "縁": .05, "病": False, "怪我": ""},
-        "ノノ": {"体力": .6, "恐れ": .6, "縁": .3, "病": False, "怪我": ""},
+        "イルゼ": {"体力": .7, "恐れ": .45, "縁": .05, "病": False, "怪我": "", "能力": dict(ABIL0["イルゼ"])},
+        "ノノ": {"体力": .6, "恐れ": .6, "縁": .3, "病": False, "怪我": "", "能力": dict(ABIL0["ノノ"])},
         "持ち主": "ノノ",
         "追手": {"近さ": 1.0, "手がかり": .7, "オズ": False, "触れ": False, "セラ": False, "捕らわれ": ""},
         "飢え": 0,
@@ -378,7 +414,10 @@ def initial(seed):
 
 
 def load():
-    return json.loads(STATE.read_text(encoding="utf-8"))
+    st = json.loads(STATE.read_text(encoding="utf-8"))
+    for n in KIDS:
+        st[n].setdefault("能力", dict(ABIL0[n]))
+    return st
 
 
 def save(st):
@@ -500,7 +539,8 @@ def day_roll(st, rng, log, plan, buy=False, quiet=False):
     # 歩み
     moved = 0
     if plan == "歩く":
-        f = PACE[terr] * w[2] * (.45 + .55 * minhp) * (.75 if st["飢え"] else 1)
+        minend = min(lv(st, n, "持久") for n in KIDS)
+        f = PACE[terr] * w[2] * (.45 + .55 * minhp) * (.75 if st["飢え"] else 1) * (.9 + .04 * minend)
         if any(st[n]["怪我"] for n in KIDS):
             f *= .75
         if sick:
@@ -514,7 +554,9 @@ def day_roll(st, rng, log, plan, buy=False, quiet=False):
         terr, place = nt, nplace
     st["地形"], st["場所"] = terr, place
     # 食べ物さがし
-    fp = FORAGE[terr] * 1.4 * (.6 + .5 * st["イルゼ"]["体力"]) * (1 - min(.3, day / 100))
+    wild = terr in ("川原", "森", "荒れ野", "湿地", "大河")
+    skill = max(lv(st, n, "森") for n in KIDS) if wild else max(lv(st, n, "町") for n in KIDS)
+    fp = FORAGE[terr] * 1.4 * (.6 + .5 * st["イルゼ"]["体力"]) * (1 - min(.3, day / 100)) * (.7 + .1 * skill)
     if plan == "探す":
         fp = min(.9, fp * 2.2)
     elif plan in ("隠れる", "休む"):
@@ -552,7 +594,7 @@ def day_roll(st, rng, log, plan, buy=False, quiet=False):
     cold = max(0, w[1] - shelter - .3)
     for n in KIDS:
         k = st[n]
-        d = dh - cold * (.2 if n == "ノノ" else .15)
+        d = dh - cold * .17 * (1.3 - .1 * lv(st, n, "寒さ"))
         if plan == "休む":
             d += .1
         elif plan == "隠れる":
@@ -579,6 +621,15 @@ def day_roll(st, rng, log, plan, buy=False, quiet=False):
             k["怪我"] = ""
         k["体力"] = r2(clip(k["体力"] + d))
         k["恐れ"] = r2(clip(k["恐れ"] + (.05 if st["飢え"] else -.03) + (.04 if P["近さ"] >= 5 else 0)))
+    for n in KIDS:
+        if plan == "歩く":
+            grow(st, n, "持久", .015, log)
+        if wild:
+            grow(st, n, "森", .02, log)
+            grow(st, n, "方角", .01, log)
+        elif terr in ("村", "街道", "都市"):
+            grow(st, n, "町", .02, log)
+        grow(st, n, "寒さ", .006 * w[1], log)
     log(f"- 体：イルゼ 体力{st['イルゼ']['体力']} 恐れ{st['イルゼ']['恐れ']}{'（病）' if st['イルゼ']['病'] else ''}"
         f"／ノノ 体力{st['ノノ']['体力']} 恐れ{st['ノノ']['恐れ']}{'（病）' if st['ノノ']['病'] else ''}")
     for n in KIDS:
@@ -675,7 +726,8 @@ def pursuit_stage(st, rng, log, plan):
         return True
     if c >= 6:
         t = pick("迫る")
-        p = .55 + (.15 if plan == "隠れる" else 0) + .1 * (1 - st["ノノ"]["恐れ"])
+        hide = sum(lv(st, n, "目立たなさ") for n in KIDS) / 2
+        p = .55 + (.15 if plan == "隠れる" else 0) + .1 * (1 - st["ノノ"]["恐れ"]) + .04 * (hide - 2.5)
         u = rng.random()
         log(f"- 迫る：{t}")
         log(f"    隠れとおせるか {r2(p)} 出目 {r2(u)}")
@@ -770,6 +822,7 @@ def show(st):
     for n in KIDS:
         k = st[n]
         print(f"  {n}：体力 {k['体力']} 恐れ {k['恐れ']} 縁 {k['縁']}" + ("（病）" if k["病"] else "") + (f"（{k['怪我']}）" if k["怪我"] else ""))
+        print("    能力 " + "　".join(f"{a}{round(v, 1)}" for a, v in k.get("能力", {}).items()))
     P = st["追手"]
     print(f"追手：近さ {P['近さ']} / 10　手がかり {P['手がかり']}　オズ {P['オズ']} 触れ {P['触れ']} セラ {P['セラ']}" + (f"　捕らわれ {P['捕らわれ']}" if P["捕らわれ"] else ""))
     print(f"持ち物：{'、'.join(st['持ち物'])}")
@@ -931,6 +984,30 @@ def main():
         else:
             res = "従わない" + ("（押されて、意地になる）" if a.押し >= 2 else "")
         log(f"従う：{name}（縁 {k['縁']} 恐れ {k['恐れ']}）合う {fit} 押し {a.押し} → 納得 {r2(p)}／しぶしぶまで {r2(grudging)}　出目 {r2(u)} → {res}")
+    elif cmd == "技":
+        # 技 名 能力 難しさ(0〜5) 理由...：能力を使う判定。成否にかかわらず、使えば少し伸びる
+        name, ab, diff = a.args[0], a.args[1], float(a.args[2])
+        k = st[name]
+        L = lv(st, name, ab)
+        p = .5 + .13 * (L - diff) - .15 * max(0, .4 - k["体力"]) - .1 * max(0, k["恐れ"] - .7)
+        p = clip(p, .03, .97)
+        u = rng.random()
+        ok = u < p
+        log(f"技：{name}の{ab}（{ABIL[ab]}）{round(L, 2)} 対 難しさ {diff} → {r2(p)} 出目 {r2(u)} → {'成功' if ok else '失敗'}　{' '.join(a.args[3:])}")
+        grow(st, name, ab, .03 if ok else .05, log)
+    elif cmd == "教える":
+        # 教える 教える人 習う人 能力 [理由]：教える側の力と、習う側のいまの力で伸び方が決まる
+        t, l, ab = a.args[0], a.args[1], a.args[2]
+        T = 4.0 if t == "玉" else lv(st, t, ab)
+        Lr = lv(st, l, ab)
+        if T <= Lr:
+            log(f"教える：{t}は{l}に{ab}を教えられない（{round(T, 2)} ≦ {round(Lr, 2)}）")
+        else:
+            p = clip(.35 + .1 * (T - Lr) + (.1 if l == "ノノ" and ab in ("数", "印") else 0))
+            u = rng.random()
+            amt = (.15 if u < p else .05) * min(1, (T - Lr) / 2)
+            log(f"教える：{t} → {l}「{ab}」 身につく {r2(p)} 出目 {r2(u)} → {'よく身についた' if u < p else '少しだけ'}　{' '.join(a.args[3:])}")
+            grow(st, l, ab, amt * 3, log)
     elif cmd == "判定":
         p = float(a.args[0])
         u = rng.random()

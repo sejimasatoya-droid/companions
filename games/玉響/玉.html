@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>玉響 ― 玉の見ている景色</title>
+<style>
+  :root {
+    --bg: #0b0f1a; --bg2: #121829; --ink: #d9dde8; --dim: #8b93a8; --faint: #4a5268;
+    --glow: #b9c7e6; --warm: #e8c48a; --line: #1e2638;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); }
+  body {
+    font-family: "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", "Noto Serif JP", "Noto Serif CJK JP", serif;
+    line-height: 1.95; letter-spacing: .04em;
+    background: radial-gradient(ellipse at 50% -10%, #1a2340 0%, var(--bg) 60%) fixed;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 28px 18px 80px; }
+  header { text-align: center; margin-bottom: 18px; }
+  h1 { font-weight: 400; font-size: 15px; letter-spacing: .5em; color: var(--dim); margin: 0 0 14px; }
+  .scene { position: relative; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #05070d; }
+  canvas { display: block; width: 100%; image-rendering: pixelated; image-rendering: crisp-edges; aspect-ratio: 16/9; }
+  .orbline { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 16px 0 4px; color: var(--dim); font-size: 13px; }
+  .orb { width: 14px; height: 14px; border-radius: 50%;
+         background: radial-gradient(circle at 35% 35%, #eef3ff 0%, #9fb0d6 35%, #4a5a80 70%, #1c2238 100%);
+         box-shadow: 0 0 10px 2px rgba(185,199,230,.25); animation: breathe 6s ease-in-out infinite; }
+  .orb.awake { box-shadow: 0 0 16px 5px rgba(232,196,138,.35); }
+  @keyframes breathe { 50% { opacity: .55; } }
+  .now { margin: 18px 0 8px; padding: 16px 18px; border-left: 2px solid var(--faint); background: rgba(18,24,41,.6); }
+  .now .where { font-size: 18px; }
+  .now .meta { color: var(--dim); font-size: 13px; margin-top: 2px; }
+  .now .doing { margin-top: 8px; color: var(--glow); }
+  h2 { font-weight: 400; font-size: 13px; letter-spacing: .4em; color: var(--dim); margin: 40px 0 6px; text-align: center; }
+  .mem { padding: 22px 4px 24px; border-bottom: 1px solid var(--line); animation: fade 2.5s ease; }
+  .mem.new { border-left: 2px solid var(--warm); padding-left: 14px; }
+  @keyframes fade { from { opacity: 0; transform: translateY(4px); } }
+  .mem .stamp { font-size: 12px; color: var(--dim); letter-spacing: .08em; }
+  .mem .stamp b { font-weight: 400; color: var(--ink); }
+  .mem .text { margin: 10px 0 0; white-space: pre-wrap; }
+  .voices { margin: 12px 0 0; padding: 0; list-style: none; }
+  .voices li { margin: 4px 0; }
+  .voices .who { display: inline-block; min-width: 3.2em; font-size: 12px; color: var(--dim); }
+  .voices .イルゼ .say { color: #c9d4ea; }
+  .voices .ノノ .say { color: #f0d9b5; }
+  .daybar { text-align: center; color: var(--faint); font-size: 12px; letter-spacing: .3em; margin: 34px 0 0; }
+  footer { margin-top: 40px; color: var(--faint); font-size: 11px; text-align: center; line-height: 1.7; }
+  .hint { color: var(--dim); font-size: 13px; text-align: center; margin-top: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>玉 響</h1>
+    <div class="scene"><canvas id="cv" width="192" height="108"></canvas></div>
+    <div class="orbline"><span class="orb" id="orb"></span><span id="orbstate">玉は見ている</span></div>
+  </header>
+
+  <section class="now" id="now"><div class="meta">……</div></section>
+  <div class="hint" id="hint"></div>
+
+  <h2>玉 の 記 憶</h2>
+  <div id="mems"></div>
+
+  <footer id="foot"></footer>
+</main>
+
+<script>
+// ---- 物語の読み込み（GitHub の最新 → だめなら同じフォルダの 物語.js）----
+const RAW = "https://raw.githubusercontent.com/sejimasatoya-droid/companions/main/"
+          + ["games", "玉響", "物語.js"].map(encodeURIComponent).join("/");
+let DATA = null, SOURCE = "", lastCount = -1, seenKey = "玉響_見た数";
+
+function parse(text) {
+  const i = text.indexOf("= "), j = text.lastIndexOf(";");
+  return JSON.parse(text.slice(i + 2, j));
+}
+async function load() {
+  try {
+    const r = await fetch(RAW + "?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    DATA = parse(await r.text()); SOURCE = "GitHub";
+  } catch (e) {
+    await new Promise(res => {   // 同じフォルダの 物語.js（file:// でも読める）
+      const s = document.createElement("script");
+      s.src = "物語.js?t=" + Date.now();
+      s.onload = () => { DATA = window.玉響; SOURCE = "手もとの 物語.js"; res(); };
+      s.onerror = () => res();
+      document.body.appendChild(s);
+    });
+  }
+  render();
+}
+
+// ---- 時間：現実 → 旅 ----
+function travelNow(now) {
+  const segs = (DATA && DATA["時の流れ"]) || [];
+  let seg = segs[0];
+  for (const s of segs) if (new Date(s["現実"]) <= now) seg = s;
+  if (!seg) return null;
+  const h = seg["旅"] + (now - new Date(seg["現実"])) / 3600000 * seg["速さ"];
+  const day = 2 + Math.floor(h / 24), hr = h - (day - 2) * 24;
+  return { day, hr, speed: seg["速さ"] };
+}
+const hhmm = h => String(Math.floor(h)).padStart(2, "0") + ":" + String(Math.floor((h % 1) * 60)).padStart(2, "0");
+function phase(hr) {   // 夜・夜明け・昼・夕暮れ
+  if (hr < 5.5 || hr >= 19.5) return "夜";
+  if (hr < 7.5) return "夜明け";
+  if (hr < 16.5) return "昼";
+  return "夕暮れ";
+}
+const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+
+// ---- 描く ----
+function render() {
+  if (!DATA) { document.getElementById("now").innerHTML = '<div class="meta">玉の記憶が読めません。物語.js を同じフォルダに置いてください。</div>'; return; }
+  const now = new Date();
+  const items = DATA["物語"].filter(x => new Date(x["時"]) <= now);
+  const t = travelNow(now);
+  const last = items[items.length - 1];
+  if (!last) return;
+  const ph = t ? phase(t.hr) : phase(parseInt(last["時刻"]));
+  SCENE.terr = last["地形"]; SCENE.phase = ph; SCENE.doing = last["いま"]; SCENE.text = last["文"];
+
+  const awake = items.some(x => x["文"].includes("声があることを知った"));
+  document.getElementById("orb").classList.toggle("awake", awake);
+  document.getElementById("orbstate").textContent =
+    t && t.speed === 1 ? "瀬島がいる ― 玉は話せる" : (awake ? "玉は目を覚ましている ― 瀬島を待っている" : "玉は黙って見ている");
+
+  document.getElementById("now").innerHTML =
+    `<div class="where">${esc(last["場所"])}</div>
+     <div class="meta">旅 ${t ? t.day : last["日"]} 日目　${t ? hhmm(t.hr) : last["時刻"]} ごろ（${ph}）</div>
+     <div class="doing">いま ― ${esc(last["いま"])}</div>`;
+
+  const seen = +(localStorage.getItem(seenKey) || 0);
+  let html = "", lastDay = null;
+  [...items].reverse().forEach((x, i) => {
+    const idx = items.length - 1 - i;
+    if (x["日"] !== lastDay) { html += `<div class="daybar">― 旅 ${x["日"]} 日目 ―</div>`; lastDay = x["日"]; }
+    const v = (x["声"] || []).map(s =>
+      `<li class="${esc(s["誰"])}"><span class="who">${esc(s["誰"])}</span><span class="say">「${esc(s["言"])}」</span></li>`).join("");
+    html += `<article class="mem${idx >= seen && seen > 0 ? " new" : ""}">
+      <div class="stamp"><b>${esc(x["時刻"])}</b>　${esc(x["場所"])}</div>
+      <p class="text">${esc(x["文"])}</p>${v ? `<ul class="voices">${v}</ul>` : ""}</article>`;
+  });
+  if (items.length !== lastCount) { document.getElementById("mems").innerHTML = html; lastCount = items.length; }
+  setTimeout(() => localStorage.setItem(seenKey, items.length), 60000);
+
+  const next = DATA["物語"].find(x => new Date(x["時"]) > now);
+  document.getElementById("hint").textContent = next ? "" : "（この先は、まだ決まっていない）";
+  document.getElementById("foot").innerHTML =
+    `記憶 ${items.length} ・ 読んだところ：${SOURCE} ・ ${now.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" })} に見た<br>数分ごとに読み直します。開いたままにしておけば、旅は少しずつ進みます。`;
+}
+
+// ---- ドット絵の景色 ----
+const cv = document.getElementById("cv"), g = cv.getContext("2d");
+const W = cv.width, H = cv.height;
+const SCENE = { terr: "森", phase: "夜", doing: "", text: "" };
+let tick = 0;
+const rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+const STARS = Array.from({ length: 70 }, () => [Math.floor(rnd() * W), Math.floor(rnd() * H * .55), rnd()]);
+const FLAKES = Array.from({ length: 90 }, () => [rnd() * W, rnd() * H, .2 + rnd() * .5, rnd() * 6]);
+const TREES = Array.from({ length: 16 }, (_, i) => [i * 13 + Math.floor(rnd() * 8) - 4, 18 + Math.floor(rnd() * 22)]);
+const REEDS = Array.from({ length: 70 }, () => [Math.floor(rnd() * W), 6 + Math.floor(rnd() * 14)]);
+
+const SKY = {
+  "夜": ["#070a14", "#0f1630", "#1a2240"], "夜明け": ["#1b2340", "#4a4a6a", "#b48a8a"],
+  "昼": ["#6f7f98", "#93a2b6", "#b9c3cf"], "夕暮れ": ["#1f2444", "#5a4a68", "#b87a5a"],
+};
+function px(x, y, w, h, c) { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); }
+
+function drawSky() {
+  const c = SKY[SCENE.phase];
+  for (let y = 0; y < H; y++) {
+    const k = y / H, col = k < .5 ? c[0] : (k < .8 ? c[1] : c[2]);
+    px(0, y, W, 1, col);
+  }
+  // 段のつなぎ目をディザでなじませる
+  for (let x = 0; x < W; x += 2) { px(x + (tick >> 6 & 1), Math.floor(H * .5), 1, 1, c[1]); px(x, Math.floor(H * .8), 1, 1, c[2]); }
+  if (SCENE.phase === "夜" && !snowing()) {
+    STARS.forEach(([x, y, b]) => { if ((tick / 40 + b * 10) % 10 > 1.2) px(x, y, 1, 1, b > .8 ? "#e8ecf8" : "#7d88a8"); });
+    px(150, 14, 6, 6, "#e9e6d6"); px(151, 13, 4, 1, "#e9e6d6"); px(151, 20, 4, 1, "#e9e6d6"); px(153, 14, 3, 5, SKY["夜"][0]);
+  }
+}
+function snowing() { return /雪/.test(SCENE.terr) || /雪|みぞれ|吹雪/.test(SCENE.text.slice(0, 60)); }
+function ground(col, y0) { px(0, y0, W, H - y0, col); }
+
+function drawTerrain() {
+  const night = SCENE.phase === "夜", t = SCENE.terr;
+  const dark = night ? "#05070d" : "#1d2230", mid = night ? "#0c111e" : "#2d3446";
+  const snow = night ? "#3a4560" : "#d7dde6";
+  if (t === "宿場") {
+    ground(night ? "#0b0e18" : "#3a3a42", 78);
+    // 荷車と檻
+    for (const [x, cage] of [[20, 0], [62, 1], [104, 0]]) {
+      px(x, 58, 30, 14, dark); px(x + 4, 72, 6, 6, mid); px(x + 20, 72, 6, 6, mid);
+      if (cage) for (let i = 0; i < 30; i += 4) px(x + i, 50, 1, 8, mid);
+    }
+    // 焚き火の燠
+    const f = (tick >> 3) % 3;
+    px(150, 76, 8, 2, "#3a2010"); px(152 + f, 74, 2, 2, "#c0582a"); px(154, 73 - (f & 1), 1, 1, "#e8a040");
+  } else if (/川原/.test(t)) {
+    ground(night ? "#0a0e1a" : "#4a5464", 72);
+    for (let y = 80; y < 92; y += 2) for (let x = 0; x < W; x += 6) px((x + (tick >> 4) + y) % W, y, 3, 1, night ? "#15203a" : "#8a9ab0");
+    ground(dark, 92);
+    REEDS.forEach(([x, h], i) => { const sw = Math.round(Math.sin(tick / 30 + i) * .8); px(x + sw, 92 - h, 1, h, night ? "#151a26" : "#6b6550"); px(x + sw, 92 - h - 2, 1, 2, night ? "#20263a" : "#8a7f60"); });
+  } else if (/森/.test(t)) {
+    ground(/雪/.test(t) ? snow : (night ? "#080b14" : "#252a22"), 80);
+    TREES.forEach(([x, h], i) => {
+      const base = 80, tw = 5 + (i % 3);
+      px(x, base - h - 30, tw, h + 30, dark);
+      for (let k = 0; k < 4; k++) px(x - 6 + k * 2, base - h - 30 + k * 8, tw + 12 - k * 4, 3, mid);
+      if (/雪/.test(t)) { px(x - 4, base - h - 30, tw + 8, 1, snow); px(x - 2, base - h - 14, tw + 4, 1, snow); }
+    });
+    if (/雪/.test(t)) { px(120, 64, 40, 16, dark); px(116, 62, 48, 3, snow); }   // 張りだした大岩
+  } else {
+    ground(night ? "#0a0d16" : "#5a5f58", 76);
+    for (let x = 0; x < W; x += 3) px(x, 76 - (x * 7 % 5), 1, 2, night ? "#151a26" : "#7a7a62");
+  }
+}
+
+function drawGirls() {
+  const sitting = /眠|隠れ|伏せ|焚き火|話しかけ|うろ|目を覚ます/.test(SCENE.doing);
+  const walking = !sitting && /歩|走|森に入る/.test(SCENE.doing);
+  if (/木箱/.test(SCENE.doing)) return;
+  const night = SCENE.phase === "夜";
+  const step = walking ? ((tick >> 4) & 1) : 0;
+  const bx = walking ? 70 + ((tick >> 3) % 6) : 72, by = 84;
+  const cloak = night ? "#262b3a" : "#5b5246", skin = night ? "#6e6470" : "#d7b89a";
+  // イルゼ（背が高い、黒髪）
+  if (sitting) { px(bx, by - 12, 6, 12, cloak); px(bx + 1, by - 17, 4, 5, skin); px(bx, by - 18, 6, 3, "#0d0d12"); }
+  else { px(bx, by - 18, 5, 12, cloak); px(bx + 1, by - 6, 1, 6 - step, cloak); px(bx + 3, by - 6, 1, 6 - (1 - step), cloak);
+         px(bx, by - 23, 5, 5, skin); px(bx, by - 24, 5, 3, "#0d0d12"); }
+  // ノノ（小さい、栗毛）と玉
+  const nx = bx + 9;
+  if (sitting) { px(nx, by - 9, 5, 9, night ? "#2e2a30" : "#7a5a48"); px(nx + 1, by - 13, 3, 4, skin); px(nx, by - 14, 5, 2, "#6a4026"); }
+  else { px(nx, by - 13, 4, 8, night ? "#2e2a30" : "#7a5a48"); px(nx + 1, by - 5, 1, 5 - step, "#2e2a30"); px(nx + 2, by - 5, 1, 5 - (1 - step), "#2e2a30");
+         px(nx, by - 17, 4, 4, skin); px(nx, by - 18, 4, 2, "#6a4026"); }
+  // 玉のかすかな光（ノノの胸のあたり）
+  const glow = .35 + .25 * Math.sin(tick / 25);
+  g.fillStyle = `rgba(200,215,245,${glow})`; g.fillRect(nx + 1, by - (sitting ? 7 : 10), 2, 2);
+  if (/焚き火/.test(SCENE.doing)) {
+    const f = (tick >> 2) % 4;
+    px(bx + 22, by - 2, 8, 2, "#3a2010"); px(bx + 24, by - 5 - (f & 1), 4, 3, "#d0602a"); px(bx + 25, by - 7 - (f >> 1), 2, 2, "#f0b050");
+  }
+}
+
+function drawWeather() {
+  if (!snowing()) return;
+  FLAKES.forEach(f => {
+    f[1] += f[2]; f[0] += Math.sin((tick + f[3] * 40) / 40) * .15;
+    if (f[1] > H) { f[1] = -2; f[0] = Math.random() * W; }
+    px(f[0], f[1], 1, 1, SCENE.phase === "夜" ? "#8a96b4" : "#f2f5fa");
+  });
+}
+
+function frame() {
+  tick++;
+  drawSky(); drawTerrain(); drawGirls(); drawWeather();
+  // 玉の視界の縁（丸くぼやける）
+  const v = g.createRadialGradient(W / 2, H / 2, H * .35, W / 2, H / 2, W * .62);
+  v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(3,5,10,.85)");
+  g.fillStyle = v; g.fillRect(0, 0, W, H);
+  requestAnimationFrame(frame);
+}
+
+load();
+setInterval(load, 3 * 60 * 1000);   // 三分ごとに読み直す
+setInterval(render, 30 * 1000);     // 時刻が来た記憶を出す
+frame();
+</script>
+</body>
+</html>

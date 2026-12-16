@@ -18,7 +18,7 @@
   python 玉響.py 教える 教える人 習う人 能力     例: 教える イルゼ ノノ 火 ／ 教える 玉 イルゼ 薬草
   python 玉響.py 縁 名 増減                    例: 縁 ノノ 0.05（閾値を越えたら力が開く）
   python 玉響.py 力 名                         玉が力を使った（追手の手がかりが増える）
-  python 玉響.py 来る ／ 帰る                  瀬島が来たら速さ1（現実と同じ）、帰ったら8倍に戻す
+  python 玉響.py 来る ／ 帰る                  瀬島が来たら速さ1（現実と同じ）、帰ったら旅の1日＝現実3時間に戻す（夜20:00〜朝7:00は飛ばす）
   python 玉響.py 温める ／ 見張る ／ 夢          瀬島がいるあいだの応援（光らない）
   python 玉響.py 書き足す 場面.json [--消す 1] [--見せる 1]
         gm/旅の記録.json に場面を足す（時刻は旅の日・時刻から計算）。--見せる 1 は瀬島が来ているあいだの場面だけ（物語.js にも出る）
@@ -54,6 +54,36 @@ def _segs(st=None):
     return (st or {}).get("時の流れ") or SEGS
 
 
+WAKE, SLEEP = 7.0, 20.0        # 二人が起きている時刻（旅の 7:00〜20:00）。瀬島がいないあいだ、夜は飛ばす
+AWAKE = SLEEP - WAKE           # 一日に起きている時間（13時間）
+RATE = AWAKE / 3               # いないあいだ：現実の1時間で、起きている時間が何時間進むか（旅の1日＝現実の3時間）
+
+
+def _A(H):
+    """旅の時刻 H（2日目0:00からの時間）までに、二人が起きていた時間の合計"""
+    d = math.floor(H / 24)
+    return AWAKE * d + min(max(H - 24 * d - WAKE, 0.0), AWAKE)
+
+
+def _Ainv(a):
+    d = math.floor(a / AWAKE)
+    return 24 * d + WAKE + (a - AWAKE * d)
+
+
+def _fwd(seg, hours):
+    """区切り seg から現実で hours 時間たったときの旅の時刻"""
+    if seg["速さ"] == 1:
+        return seg["旅"] + hours
+    return _Ainv(_A(seg["旅"]) + hours * RATE)
+
+
+def _back(seg, H):
+    """区切り seg のなかで、旅の時刻 H になる現実の時間（区切りの始まりから何時間後か）"""
+    if seg["速さ"] == 1:
+        return H - seg["旅"]
+    return (_A(H) - _A(seg["旅"])) / RATE
+
+
 def real_of(day, hour, st=None):
     H = (day - 2) * 24 + hour
     segs = _segs(st)
@@ -62,7 +92,7 @@ def real_of(day, hour, st=None):
         if s["旅"] <= H:
             i = k
     seg = segs[i]
-    r = datetime.fromisoformat(seg["現実"]) + timedelta(hours=(H - seg["旅"]) / seg["速さ"])
+    r = datetime.fromisoformat(seg["現実"]) + timedelta(hours=max(0.0, _back(seg, H)))
     # 会話で物語を先へ飛ばした区間（次の区切りより前の現実に収まらない分）は、次の区切りの始まりにそろえる
     if i + 1 < len(segs):
         r = min(r, datetime.fromisoformat(segs[i + 1]["現実"]))
@@ -74,7 +104,7 @@ def travel_of(real, st=None):
     for s in _segs(st):
         if datetime.fromisoformat(s["現実"]) <= real:
             seg = s
-    h = seg["旅"] + (real - datetime.fromisoformat(seg["現実"])).total_seconds() / 3600 * seg["速さ"]
+    h = _fwd(seg, (real - datetime.fromisoformat(seg["現実"])).total_seconds() / 3600)
     day = 2 + math.floor(h / 24)
     return day, h - (day - 2) * 24
 
@@ -954,7 +984,7 @@ def main():
         now = datetime.now(JST)
         d, h = travel_of(now, st)
         sp = _segs(st)[-1]["速さ"]
-        print(f"現実 {now.strftime('%Y-%m-%d %H:%M')} ＝ 旅{d}日目 {hm(h)}（いまの速さ {sp}倍{'・瀬島がいる' if sp == 1 else ''}）")
+        print(f"現実 {now.strftime('%Y-%m-%d %H:%M')} ＝ 旅{d}日目 {hm(h)}（{'瀬島がいる・現実と同じ速さ' if sp == 1 else '瀬島はいない・夜は飛ばす'}）")
         if st:
             d3, _ = travel_of(now + timedelta(hours=3), st)
             print(f"振ってある日：{st['日']}日目まで　三時間後は {d3}日目" + ("　→ 区切りが要る" if d3 > st["日"] else ""))
@@ -1065,7 +1095,7 @@ def main():
     elif cmd == "帰る":
         d, h = set_speed(st, SPEED)
         retime_future(st)
-        log(f"帰る：瀬島が帰った。旅{d}日目 {hm(h)} から、ふたたび現実の{SPEED}倍で流れる")
+        log(f"帰る：瀬島が帰った。旅{d}日目 {hm(h)} から、ふたたび旅の1日＝現実3時間で流れる（夜は飛ばす）")
     elif cmd == "書き足す":
         # 書き足す 新しい出来事.json [--消す 1]（--消す で、まだ来ていない分を消してから足す）
         add = json.loads(Path(a.args[0]).read_text(encoding="utf-8"))

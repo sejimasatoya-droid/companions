@@ -17,7 +17,8 @@
   python 玉響.py 力 名                         玉が力を使った（追手の手がかりが増える）
   python 玉響.py 来る ／ 帰る                  瀬島が来たら速さ1（現実と同じ）、帰ったら8倍に戻す
   python 玉響.py 温める ／ 見張る ／ 夢          瀬島がいるあいだの応援（光らない）
-  python 玉響.py 書き足す 出来事.json [--消す 1]  物語.js に出来事を足す（時刻は旅の日・時刻から計算）
+  python 玉響.py 書き足す 場面.json [--消す 1] [--見せる 1]
+        gm/旅の記録.json に場面を足す（時刻は旅の日・時刻から計算）。--見せる 1 は瀬島が来ているあいだの場面だけ（物語.js にも出る）
   python 玉響.py 動かす キー 増減 理由      例: 動かす 追手.近さ -1.5 玉の助言で沢の中を歩いた
   python 玉響.py 記す キー 値                   例: 記す 食料 2 ／ 記す イルゼ.恐れ 0.4
   python 玉響.py 釣り合い [--n 400]             何百回か旅を回して、厳しさを確かめる
@@ -693,7 +694,14 @@ def pursuit_stage(st, rng, log, plan):
     return False
 
 
-# ---------------------------------------------------------------- 物語.js
+# ---------------------------------------------------------------- 物語
+# gm/旅の記録.json：GMだけが持つ、旅のすべての場面（瀬島がいないあいだのことも）
+# 物語.js：玉が見聞きしたことだけ＝瀬島が来ていたあいだの場面だけ（--見せる 1 で書いたもの）
+RECORD = HERE / "旅の記録.json"
+HEAD = ("// 玉響：玉が見聞きしたこと（瀬島が来ていたあいだだけ）。玉.html が読む\n"
+        "// 「時の流れ」は現実と旅の時間の対応（瀬島が来ているあいだは速さ1）\n")
+
+
 def read_story():
     if not STORY.exists():
         return {"時の流れ": [], "物語": []}
@@ -701,39 +709,57 @@ def read_story():
     return json.loads(s[s.index("= ") + 2:s.rindex(";")])
 
 
-def write_story(st, add=(), cut_after=None):
-    """物語.js を書く。add は {日,時刻,場所,地形,いま,文,声:[[誰,言],..]} のリスト。
-    cut_after（現実の時刻）より後の出来事は消す（まだ来ていない分の書き直し）。過ぎた分は消さない"""
-    data = read_story()
-    items = data["物語"]
+def save_story(st, items):
+    STORY.write_text(HEAD + "window.玉響 = " + json.dumps({"時の流れ": st["時の流れ"], "物語": items}, ensure_ascii=False, indent=1) + ";\n", encoding="utf-8")
+
+
+def read_record():
+    return json.loads(RECORD.read_text(encoding="utf-8")) if RECORD.exists() else []
+
+
+def save_record(items):
+    RECORD.write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def make_item(st, e, seen):
+    h, m = map(int, e["時刻"].split(":"))
+    return {"時": real_of(e["日"], h + m / 60, st).isoformat(timespec="minutes"), "日": e["日"], "時刻": e["時刻"],
+            "場所": e["場所"], "地形": e["地形"], "いま": e["いま"], "文": e["文"],
+            "声": [{"誰": a, "言": b} for a, b in e.get("声", [])], "玉が見た": seen}
+
+
+def write_story(st, add=(), cut_after=None, visible=False):
+    """add は {日,時刻,場所,地形,いま,文,声:[[誰,言],..]} のリスト。旅の記録には必ず、物語.js には visible のときだけ書く。
+    cut_after（現実の時刻）より後の場面は消す（まだ来ていない分の書き直し）。過ぎた分は消さない"""
     now = datetime.now(JST)
+    rec = read_record()
+    vis = read_story()["物語"]
     if cut_after is not None:
         cut_after = max(cut_after, now)
-        items = [x for x in items if datetime.fromisoformat(x["時"]) <= cut_after]
+        rec = [x for x in rec if datetime.fromisoformat(x["時"]) <= cut_after]
+        vis = [x for x in vis if datetime.fromisoformat(x["時"]) <= cut_after]
     for e in add:
-        h, m = map(int, e["時刻"].split(":"))
-        items.append({"時": real_of(e["日"], h + m / 60, st).isoformat(timespec="minutes"), "日": e["日"], "時刻": e["時刻"],
-                      "場所": e["場所"], "地形": e["地形"], "いま": e["いま"], "文": e["文"],
-                      "声": [{"誰": a, "言": b} for a, b in e.get("声", [])]})
-    items.sort(key=lambda x: x["時"])
-    data = {"時の流れ": st["時の流れ"], "物語": items}
-    STORY.write_text("// 玉響：玉が見聞きしたこと（時刻つき）。玉.html が読む。まだ来ていない時刻の分はネタバレなので、開かない\n"
-                     "// 「時の流れ」は現実と旅の時間の対応（瀬島が来ているあいだは速さ1）\n"
-                     "window.玉響 = " + json.dumps(data, ensure_ascii=False, indent=1) + ";\n", encoding="utf-8")
-    return len(add), len(items)
+        rec.append(make_item(st, e, visible))
+        if visible:
+            vis.append(make_item(st, e, True))
+    rec.sort(key=lambda x: x["時"])
+    vis.sort(key=lambda x: x["時"])
+    save_record(rec)
+    save_story(st, vis)
+    return len(add), len(rec), len(vis)
 
 
 def retime_future(st):
-    """速さが変わったら、まだ来ていない出来事の現実の時刻を、旅の時刻から計算し直す"""
-    data = read_story()
+    """速さが変わったら、まだ来ていない場面の現実の時刻を、旅の時刻から計算し直す"""
     now = datetime.now(JST)
-    for x in data["物語"]:
-        if datetime.fromisoformat(x["時"]) > now:
-            h, m = map(int, x["時刻"].split(":"))
-            x["時"] = real_of(x["日"], h + m / 60, st).isoformat(timespec="minutes")
-    STORY.write_text("// 玉響：玉が見聞きしたこと（時刻つき）。玉.html が読む。まだ来ていない時刻の分はネタバレなので、開かない\n"
-                     "// 「時の流れ」は現実と旅の時間の対応（瀬島が来ているあいだは速さ1）\n"
-                     "window.玉響 = " + json.dumps({"時の流れ": st["時の流れ"], "物語": data["物語"]}, ensure_ascii=False, indent=1) + ";\n", encoding="utf-8")
+    rec, vis = read_record(), read_story()["物語"]
+    for items in (rec, vis):
+        for x in items:
+            if datetime.fromisoformat(x["時"]) > now:
+                h, m = map(int, x["時刻"].split(":"))
+                x["時"] = real_of(x["日"], h + m / 60, st).isoformat(timespec="minutes")
+    save_record(rec)
+    save_story(st, vis)
 
 
 # ---------------------------------------------------------------- 表示
@@ -828,6 +854,7 @@ def main():
     ap.add_argument("--種", default="ふつう")
     ap.add_argument("--n", type=int, default=400)
     ap.add_argument("--消す", type=int, default=0)
+    ap.add_argument("--見せる", type=int, default=0)
     a = ap.parse_args()
     cmd = a.cmd
     if cmd == "釣り合い":
@@ -929,8 +956,8 @@ def main():
     elif cmd == "書き足す":
         # 書き足す 新しい出来事.json [--消す 1]（--消す で、まだ来ていない分を消してから足す）
         add = json.loads(Path(a.args[0]).read_text(encoding="utf-8"))
-        n, total = write_story(st, add, cut_after=datetime.now(JST) if a.消す else None)
-        print(f"物語.js：{n}件 書き足した（全部で {total}件）" + ("。まだ来ていない分は消してから足した" if a.消す else ""))
+        n, total, nv = write_story(st, add, cut_after=datetime.now(JST) if a.消す else None, visible=bool(a.見せる))
+        print(f"旅の記録：{n}件 書き足した（全部で {total}件。うち玉が見たもの {nv}件）" + ("。物語.js にも出した" if a.見せる else "。物語.js には出さない（瀬島がいない）") + ("。まだ来ていない分は消してから足した" if a.消す else ""))
         save(st)
         return
     elif cmd == "温める":

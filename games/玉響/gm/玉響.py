@@ -20,6 +20,7 @@
   python 玉響.py 力 名                         玉が力を使った（追手の手がかりが増える）
   python 玉響.py 来る ／ 帰る                  瀬島が来たら速さ1（現実と同じ）、帰ったら旅の1日＝現実3時間に戻す（夜20:00〜朝7:00は飛ばす）
   python 玉響.py 温める ／ 見張る ／ 夢          瀬島がいるあいだの応援（光らない）
+  python 玉響.py 出す                          帳面.json を直したあと、物語.js と 玉.html を出し直す
   python 玉響.py 書き足す 場面.json [--消す 1] [--見せる 1]
         gm/旅の記録.json に場面を足す（時刻は旅の日・時刻から計算）。--見せる 1 は瀬島が来ているあいだの場面だけ（物語.js にも出る）
   python 玉響.py 動かす キー 増減 理由      例: 動かす 追手.近さ -1.5 玉の助言で沢の中を歩いた
@@ -798,8 +799,24 @@ def read_story():
     return json.loads(s[s.index("= ") + 2:s.rindex(";")])
 
 
+def read_book(st):
+    """gm/帳面.json（玉が知っていることの帳面）に、出してよい現実の時刻をつけて返す"""
+    p = HERE / "帳面.json"
+    if not p.exists():
+        return {"状況": [], "まとめ": []}
+    b = json.loads(p.read_text(encoding="utf-8"))
+    out = {"状況": [], "まとめ": []}
+    for x in b.get("状況", []):
+        h, m = map(int, x["時刻"].split(":"))
+        out["状況"].append({**x, "時": real_of(x["日"], h + m / 60, st).isoformat(timespec="minutes")})
+    for x in b.get("まとめ", []):   # その日が終わってから（20:00を過ぎてから）出す
+        out["まとめ"].append({**x, "時": real_of(x["日"], 20.0, st).isoformat(timespec="minutes")})
+    out["状況"].sort(key=lambda x: x["時"])
+    return out
+
+
 def save_story(st, items):
-    data = {"時の流れ": st["時の流れ"], "物語": items}
+    data = {"時の流れ": st["時の流れ"], "物語": items, "帳面": read_book(st)}
     STORY.write_text(HEAD + "window.玉響 = " + json.dumps(data, ensure_ascii=False, indent=1) + ";\n", encoding="utf-8")
     # 玉.html の中にも写しを埋めこむ（ネットにも 物語.js にも届かない表示のため）
     page = HERE.parent / "玉.html"
@@ -1102,6 +1119,11 @@ def main():
         n, total, nv = write_story(st, add, cut_after=datetime.now(JST) if a.消す else None, visible=bool(a.見せる))
         print(f"旅の記録：{n}件 書き足した（全部で {total}件。うち玉が見たもの {nv}件）" + ("。物語.js にも出した" if a.見せる else "。物語.js には出さない（瀬島がいない）") + ("。まだ来ていない分は消してから足した" if a.消す else ""))
         save(st)
+        return
+    elif cmd == "出す":
+        # 出す：帳面.json などを直したあと、物語.js と 玉.html の写しを出し直す
+        save_story(st, read_story()["物語"])
+        print("物語.js と 玉.html を出し直した（帳面つき）")
         return
     elif cmd == "温める":
         n = st["持ち主"]

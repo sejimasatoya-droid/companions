@@ -56,11 +56,17 @@ def _segs(st=None):
 
 def real_of(day, hour, st=None):
     H = (day - 2) * 24 + hour
-    seg = _segs(st)[0]
-    for s in _segs(st):
+    segs = _segs(st)
+    i = 0
+    for k, s in enumerate(segs):
         if s["旅"] <= H:
-            seg = s
-    return datetime.fromisoformat(seg["現実"]) + timedelta(hours=(H - seg["旅"]) / seg["速さ"])
+            i = k
+    seg = segs[i]
+    r = datetime.fromisoformat(seg["現実"]) + timedelta(hours=(H - seg["旅"]) / seg["速さ"])
+    # 会話で物語を先へ飛ばした区間（次の区切りより前の現実に収まらない分）は、次の区切りの始まりにそろえる
+    if i + 1 < len(segs):
+        r = min(r, datetime.fromisoformat(segs[i + 1]["現実"]))
+    return r
 
 
 def travel_of(real, st=None):
@@ -800,6 +806,18 @@ def write_story(st, add=(), cut_after=None, visible=False):
     save_record(rec)
     save_story(st, vis)
     return len(add), len(rec), len(vis)
+
+
+def retime_all(st):
+    """時の流れから、全部の場面の現実の時刻を計算し直す（飛ばした区間の直しに使う）"""
+    rec, vis = read_record(), read_story()["物語"]
+    for items in (rec, vis):
+        for x in items:
+            h, m = map(int, x["時刻"].split(":"))
+            x["時"] = real_of(x["日"], h + m / 60, st).isoformat(timespec="minutes")
+        items.sort(key=lambda x: x["時"])
+    save_record(rec)
+    save_story(st, vis)
 
 
 def retime_future(st):

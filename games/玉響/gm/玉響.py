@@ -769,7 +769,17 @@ def read_story():
 
 
 def save_story(st, items):
-    STORY.write_text(HEAD + "window.玉響 = " + json.dumps({"時の流れ": st["時の流れ"], "物語": items}, ensure_ascii=False, indent=1) + ";\n", encoding="utf-8")
+    data = {"時の流れ": st["時の流れ"], "物語": items}
+    STORY.write_text(HEAD + "window.玉響 = " + json.dumps(data, ensure_ascii=False, indent=1) + ";\n", encoding="utf-8")
+    # 玉.html の中にも写しを埋めこむ（ネットにも 物語.js にも届かない表示のため）
+    page = HERE.parent / "玉.html"
+    if page.exists():
+        h = page.read_text(encoding="utf-8")
+        a, b = "<!--埋め込み-->", "<!--/埋め込み-->"
+        if a in h and b in h:
+            blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+            h = h[:h.index(a) + len(a)] + '<script id="埋め込み" type="application/json">' + blob + "</script>" + h[h.index(b):]
+            page.write_text(h, encoding="utf-8")
 
 
 def read_record():

@@ -18,6 +18,7 @@
   python 玉響.py 来る ／ 帰る                  瀬島が来たら速さ1（現実と同じ）、帰ったら8倍に戻す
   python 玉響.py 温める ／ 見張る ／ 夢          瀬島がいるあいだの応援（光らない）
   python 玉響.py 書き足す 出来事.json [--消す 1]  物語.js に出来事を足す（時刻は旅の日・時刻から計算）
+  python 玉響.py 動かす キー 増減 理由      例: 動かす 追手.近さ -1.5 玉の助言で沢の中を歩いた
   python 玉響.py 記す キー 値                   例: 記す 食料 2 ／ 記す イルゼ.恐れ 0.4
   python 玉響.py 釣り合い [--n 400]             何百回か旅を回して、厳しさを確かめる
 """
@@ -948,6 +949,17 @@ def main():
         u = rng.random()
         ok = u < p
         log(f"夢：眠っている{n}の夢の中に、玉の声を届ける {r2(p)} 出目 {r2(u)} → {'届く（起きても覚えている）' if ok else 'ぼんやり（起きると、ほとんど忘れている）'}")
+    elif cmd == "動かす":
+        # 動かす キー 増減 理由...（瀬島の助言が効いた、見直しで変えた、など。理由は必ず書く）
+        key, d = a.args[0], float(a.args[1])
+        obj = st
+        parts = key.split(".")
+        for pp in parts[:-1]:
+            obj = obj[pp]
+        old = obj[parts[-1]]
+        hi = 10 if parts[-1] == "近さ" else (GOAL if key == "道のり" else (99 if key in ("食料", "銭") else 1))
+        obj[parts[-1]] = r2(clip(old + d, 0, hi))
+        log(f"動かす：{key} {old} → {obj[parts[-1]]}（{d:+}）理由：{' '.join(a.args[2:])}")
     elif cmd == "記す":
         key, val = a.args[0], a.args[1]
         try:

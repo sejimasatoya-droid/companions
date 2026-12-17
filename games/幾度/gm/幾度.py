@@ -631,6 +631,9 @@ def balance(n_runs, lives, seed):
     child = 0
     for run in range(n_runs):
         st = initial(run)
+        STARTS.clear()
+        STARTS.update(st["始まり"])
+        st["始まり"] = STARTS
         prev = set()
         for L in range(lives):
             st["始まりの選び"] = {}

@@ -24,6 +24,7 @@
   python 幾度.py 開く 能力ID...                 ポイントを使って能力を開く
   python 幾度.py 使う 能力ID 理由...            使う能力を使う（回数を減らす）
   python 幾度.py 予約 能力ID 条件... ／ 予約 消す 能力ID     瀬島がいないあいだに使ってよい条件
+  python 幾度.py 持つ 文... ／ 持つ 消す           届かなかった啓示を石が持っておく（一つだけ。次に像の前に来たとき振る）
   python 幾度.py 預ける 年齢 文...              預け言（その年齢になったら届ける啓示）
   python 幾度.py 書き足す 場面.json [--消す 1]   場面を物語.js に足す（--消す 1：まだ来ていない場面を捨ててから）
   python 幾度.py 出す                           物語.js と 石.html を出し直す
@@ -573,7 +574,7 @@ def save_story(st, scenes):
     scenes.sort(key=lambda x: x["時"])
     data = {"始まり": st.get("始まり", STARTS), "一年の分": YEAR_MIN, "最長": MAXAGE,
             "場面": scenes, "生": st["生の記録"], "点の動き": st["点の動き"],
-            "開いた": st["開いた"], "予約": st["予約"],
+            "開いた": st["開いた"], "予約": st["予約"], "持っている啓示": st.get("持っている啓示"),
             "能力表": ABIL}
     STORY.write_text(HEAD + "window.幾度 = " + json.dumps(data, ensure_ascii=False, indent=1) + ";\n", encoding="utf-8")
     if PAGE.exists():
@@ -617,7 +618,7 @@ def show(st):
         print(f"使った回数 {mia['使った回数']}　預け言 {mia['預け言']}")
     print("ポイント " + "　".join(f"{c}{v}" for c, v in st["点"].items()))
     print("開いた " + "、".join(f"{i}{AB[i]['名']}" for i in st["開いた"]))
-    print(f"予約 {st['予約']}　始まりの選び {st['始まりの選び']}")
+    print(f"予約 {st['予約']}　始まりの選び {st['始まりの選び']}　持っている啓示 {st.get('持っている啓示')}")
     print("これまでの生 " + "　".join(f"第{r['生']}生 {r['享年']}歳 {r['死因']}" for r in st["生の記録"]))
 
 
@@ -933,6 +934,14 @@ def main():
             st["予約"][a.args[0]] = " ".join(a.args[1:])
             log(f"予約：{a.args[0]}（{AB[a.args[0]]['名']}）{' '.join(a.args[1:])}")
         head = "予約"
+    elif cmd == "持つ":
+        if a.args and a.args[0] == "消す":
+            st["持っている啓示"] = None
+            log("石が持っていた啓示を手放した（届けた、または瀬島が取り消した）")
+        else:
+            st["持っている啓示"] = " ".join(a.args)
+            log(f"石が啓示を持っておく：「{st['持っている啓示']}」（次にミアが像の前に来たとき、`啓示 --場 像` で振る）")
+        head = "持っている啓示"
     elif cmd == "預ける":
         cap = int(fx(st, "回数.預け"))
         if len(mia["預け言"]) >= cap:
@@ -956,7 +965,7 @@ def main():
         for s in lines:
             print(s)
         write_log(lines, head)
-    if cmd in ("死", "開く", "予約"):
+    if cmd in ("死", "開く", "予約", "持つ"):
         save_story(st, read_story()["場面"])
 
 

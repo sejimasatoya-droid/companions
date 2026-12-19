@@ -5,3 +5,6 @@ pdfs/
 # D&D のルールデータ（dnd/rules/fetch.py で取り直せる。容量が大きいので上げない）
 dnd/rules/data/
 __pycache__/
+
+# 書庫の原文（library/fetch.py で取り直せる。上げない）
+library/_原文/
